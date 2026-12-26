@@ -17,9 +17,13 @@ from pathlib import Path
 from types import TracebackType
 from typing import IO, Any
 
+import pyarrow as pa
 from mcap.exceptions import McapError
 from mcap.reader import make_reader
 from mcap_ros2.decoder import DecoderFactory
+
+from app.infra.mcap import dora
+from app.settings import get_settings
 
 
 class CorruptedMCAPError(Exception):
@@ -54,10 +58,13 @@ class MCAPMessage:
 
     Attributes:
         topic: Topic name.
-        msg_type: ROS2 message type name (e.g., `sensor_msgs/msg/JointState`).
-        timestamp_ns: MCAP `log_time` in nanoseconds. To use `header.stamp`
-            instead, callers should call `resolve_timestamp_ns(decoded, timestamp_ns)`.
-        decoded: ROS2 message object (dynamic type, no rclpy dependency).
+        msg_type: ROS2 message type name (e.g., `sensor_msgs/msg/JointState`),
+            or `dora/image`, `dora/joint`, `dora/value` for dora recordings.
+        timestamp_ns: MCAP `log_time` in nanoseconds; the more accurate send
+            time for dora recordings. To use `header.stamp` instead, callers
+            should call `resolve_timestamp_ns(decoded, timestamp_ns)`.
+        decoded: ROS2 message object (dynamic type, no rclpy dependency), or
+            an object of the same shape for dora recordings.
         size_bytes: Binary size of the original message.
     """
 
@@ -151,6 +158,9 @@ class MCAPReader:
             end_time_ns: Inclusive upper bound on log_time.
         """
         assert self._reader is not None, "MCAPReader must be used as a context manager"
+        if self._reader.get_header().profile == dora.PROFILE:
+            yield from self._iter_dora_messages(topics, start_time_ns, end_time_ns)
+            return
         iterator = self._reader.iter_decoded_messages(
             topics=topics,
             start_time=start_time_ns,
@@ -166,6 +176,28 @@ class MCAPReader:
                     size_bytes=len(message.data),
                 )
         except McapError as e:
+            raise CorruptedMCAPError.from_cause(self._path, e) from e
+
+    def _iter_dora_messages(
+        self, topics: list[str] | None, start_time_ns: int | None, end_time_ns: int | None
+    ) -> Iterator[MCAPMessage]:
+        mappings = get_settings().recording.dora.topics
+        iterator = self._reader.iter_messages(
+            topics=None if topics is None else dora.with_metadata_topics(topics),
+            start_time=start_time_ns,
+            end_time=end_time_ns,
+        )
+        try:
+            for record in dora.read_records((channel.topic, message) for _, channel, message in iterator):
+                msg_type, decoded = dora.decode_record(record, mappings.get(record.topic))
+                yield MCAPMessage(
+                    topic=record.topic,
+                    msg_type=msg_type,
+                    timestamp_ns=record.publish_time_ns,
+                    decoded=decoded,
+                    size_bytes=len(record.data),
+                )
+        except (McapError, pa.ArrowInvalid) as e:
             raise CorruptedMCAPError.from_cause(self._path, e) from e
 
     def _get_summary(self) -> Any:  # pragma: no cover - MCAP I/O boundary

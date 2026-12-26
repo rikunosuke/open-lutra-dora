@@ -29,4 +29,5 @@ This repository's scope covers **MCAP recording, quality verification, and shipp
 | [Today's collection summary](collection_stats.md) | Opt-in header dialog summarizing today's OK episodes and duration: the config switch, what is counted, and the day window |
 | [Upload to a destination](upload.md) | Lifecycle, the destination abstraction, key-template syntax, and failure modes |
 | [LeRobot export](lerobot_export.md) | MCAP → LeRobot v3.0 dataset conversion: mapping config, validation, output layout |
+| [dora recordings](dora.md) | How recordings of dora robots are read: the `dora:` config section, message shapes, limitations |
 | [SSE stream](sse.md) | Spec for real-time data delivery (event list, connection example) |

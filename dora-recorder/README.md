@@ -2,7 +2,7 @@
 
 Records the outputs of a running [dora](https://dora-rs.ai/) dataflow to MCAP, without changing the robot's YAML or stopping the robot.
 
-**Status: experimental.** It is a command-line tool that is not connected to the web UI yet. Its recordings appear in the recordings list, but quality analysis, preview, and LeRobot export cannot read their Arrow data yet. Tested with dora 1.2.0 on Docker Desktop only, not on Linux hardware.
+**Status: experimental.** It is a command-line tool that is not connected to the web UI yet. Its recordings can be analyzed, previewed, and exported like ROS 2 recordings once their topics are described in the [recording config](../docs/domain/dora.md); place them in the backend's output directory. Tested with dora 1.2.0 on Docker Desktop only, not on Linux hardware.
 
 ## Robot setup
 

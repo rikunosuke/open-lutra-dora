@@ -170,6 +170,20 @@ class TestValidatorEntry:
         assert entry.params == {"min_sec": 5.0, "max_sec": 30.0}
 
 
+class TestDoraConfig:
+    def test_defaults_to_no_topics(self) -> None:
+        assert RecordingConfig().dora.topics == {}
+
+    def test_topics_are_keyed_by_name(self) -> None:
+        config = RecordingConfig.model_validate({"dora": {"topics": {"arm/state": {"kind": "joint"}}}})
+        assert config.dora.topics["arm/state"].kind == "joint"
+        assert config.dora.topics["arm/state"].stamp is None
+
+    def test_misspelled_keys_are_rejected(self) -> None:
+        with pytest.raises(ValidationError, match="stmp"):
+            RecordingConfig.model_validate({"dora": {"topics": {"arm/state": {"stmp": "stamp_ns"}}}})
+
+
 class TestRecordingConfigValidators:
     """Tests for the validators field on RecordingConfig."""
 
@@ -344,9 +358,7 @@ metadata_fields:
                 video_encoder="gpu",  # type: ignore[arg-type]
             )
 
-    def test_missing_recording_config_raises(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-    ) -> None:
+    def test_missing_recording_config_raises(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         """Raises ValidationError when RECORDING_CONFIG is not set."""
         monkeypatch.delenv("RECORDING_CONFIG", raising=False)
         monkeypatch.setenv("OUTPUT_DIR", str(tmp_path))
@@ -364,9 +376,7 @@ metadata_fields:
 class TestGetSettings:
     """Tests for get_settings()."""
 
-    def test_returns_settings_instance(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-    ) -> None:
+    def test_returns_settings_instance(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         """Returns a Settings instance."""
         monkeypatch.setenv("RECORDING_CONFIG", "config/simulator.yaml")
         monkeypatch.setenv("OUTPUT_DIR", str(tmp_path))

@@ -8,7 +8,7 @@
 - [Directory Structure](STRUCTURE.md)
 - [Overview](#overview)
 - [Hybrid Architecture](#hybrid-architecture)
-- [dora Recorder](../dora-recorder/README.md) (standalone; not yet connected to the backend)
+- [dora Recorder](../dora-recorder/README.md) (standalone command; the backend reads its recordings but does not start it yet)
 - [Backend Structure](#backend-structure)
 - [Frontend Structure](#frontend-structure)
 - [Data Flow](#data-flow)
@@ -180,6 +180,7 @@ Located in `backend/app/features/media/`. Generates data for the Preview panel (
 Shared layer through which analysis / media read MCAPs. Hides the initialization and decoding of the `mcap` / `mcap_ros2` libraries.
 
 - **`MCAPReader` (context manager)**: Standardizes `make_reader` + `DecoderFactory`. Provides `iter_messages(topics=, start_time_ns=, end_time_ns=)` / `get_channels()` / `get_time_range_ns()`
+- **`dora`**: Gives the Arrow messages of dora recordings the shape of ROS 2 messages, so no consumer needs to know about dora ([details](domain/dora.md))
 - **`timestamp.resolve_timestamp_sec/ns`**: Timestamp normalization that prefers `header.stamp` (shared logic across all consumers)
 - **`messages.is_image_message / extract_joint_positions / extract_joint_names`**: Structure-based detection that does not depend on ROS2 type names (supports custom message types with nested `joint_state` and composite types)
 

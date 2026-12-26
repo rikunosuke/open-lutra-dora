@@ -99,6 +99,32 @@ class CollectionStatsConfig(BaseModel):
     enabled: bool = False
 
 
+class DoraTopic(BaseModel):
+    """How to read one topic of a dora recording.
+
+    dora data has no message types, so this states what cannot be seen from
+    the data. See docs/domain/dora.md.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    # None: detected from the data.
+    kind: Literal["image", "joint", "value"] | None = None
+    # Message parameter that holds the sensor time. None: the send time is used.
+    stamp: str | None = None
+    # For joint positions sent as a plain array.
+    joint_names: list[str] | None = None
+
+
+class DoraConfig(BaseModel):
+    """Settings for robots that run dora instead of ROS 2."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # Keyed by topic (`<node>/<output>`).
+    topics: dict[str, DoraTopic] = Field(default_factory=dict)
+
+
 class RecordingConfig(BaseModel):
     """Structure of the YAML recording configuration file."""
 
@@ -127,6 +153,7 @@ class RecordingConfig(BaseModel):
         default=False,
         description="Compute live-quality loss_rate based on header.stamp (intended for real hardware)",
     )
+    dora: DoraConfig = Field(default_factory=DoraConfig)
     lerobot_export: dict[str, Any] | None = Field(
         default=None,
         description=(

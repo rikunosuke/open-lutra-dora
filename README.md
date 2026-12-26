@@ -134,6 +134,7 @@ When the recording config sets `collection_stats.enabled: true` (off by default)
 | [backend/README.md](backend/README.md) | Backend container layout (what a restart picks up, what needs a rebuild) |
 | [frontend/README.md](frontend/README.md) | Frontend container layout (what a restart picks up, what needs a rebuild) |
 | [docs/domain/](docs/domain/index.md) | Domain notes (DDS gaps, quality analysis, validators, metadata, collection summary, upload, LeRobot export, SSE) |
+| [dora-recorder/](dora-recorder/README.md) | Command-line recorder for [dora](https://dora-rs.ai/) dataflows (experimental, not yet available from the web UI) |
 | [examples/](examples/) | Reference snippets (e.g. plugging in custom ROS2 message types, deploying with AWS IoT Greengrass) |
 
 ## Release status

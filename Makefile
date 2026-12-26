@@ -8,6 +8,7 @@
 	test-cov test-cov-backend test-cov-frontend \
 	format format-backend format-frontend \
 	generate setup clean \
+	build-dora-recorder lint-dora-recorder test-dora-recorder \
 	prod-up prod-down prod-restart prod-logs prod-pull
 
 # GPU encoding: `.env`'s VIDEO_ENCODER is the only switch (see docs/SETUP.md, GPU encoding).
@@ -55,6 +56,11 @@ help:
 	@echo "  make generate          - Regenerate API types (exports OpenAPI + runs orval)"
 	@echo "  make setup             - Initial setup (install dependencies)"
 	@echo "  make clean             - Clear caches"
+	@echo ""
+	@echo "dora recorder (runs in Docker):"
+	@echo "  make build-dora-recorder - Build the image"
+	@echo "  make lint-dora-recorder  - Lint (rustfmt + clippy)"
+	@echo "  make test-dora-recorder  - Test (cargo test)"
 	@echo ""
 	@echo "Production (Linux):"
 	@echo "  make prod-pull - Pull code + rebuild + restart"
@@ -125,6 +131,19 @@ minio-down:
 	$(DEV_COMPOSE) --profile s3 down
 
 # ===== Dev tools =====
+
+# ----- dora recorder -----
+
+build-dora-recorder:
+	docker build -t open-lutra-dora-recorder:latest dora-recorder
+
+lint-dora-recorder:
+	@echo "=== Lint: dora recorder (rustfmt + clippy) ==="
+	docker build --target lint dora-recorder
+
+test-dora-recorder:
+	@echo "=== Tests: dora recorder (cargo test) ==="
+	docker build --target test dora-recorder
 
 # ----- lint -----
 

@@ -8,6 +8,7 @@
 - [Directory Structure](STRUCTURE.md)
 - [Overview](#overview)
 - [Hybrid Architecture](#hybrid-architecture)
+- [dora Recorder](../dora-recorder/README.md) (standalone; not yet connected to the backend)
 - [Backend Structure](#backend-structure)
 - [Frontend Structure](#frontend-structure)
 - [Data Flow](#data-flow)

@@ -1,0 +1,21 @@
+[package]
+name = "dora-recorder"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+chrono = "0.4"
+clap = { version = "4", features = ["derive"] }
+# The dora crates must match the dora version the robot runs.
+dora-message = "=1.2.0"
+dora-node-api = { version = "=1.2.0", default-features = false, features = ["arrow-v59"] }
+eyre = "0.6"
+mcap = "0.26"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+serde_yaml = "0.9"
+signal-hook = "0.3"
+tempfile = "3"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }

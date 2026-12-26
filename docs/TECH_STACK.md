@@ -36,6 +36,14 @@
 | lucide-react | latest | Icons |
 | uPlot | 1.6+ | Time-series charts |
 
+## dora Recorder
+
+| Library | Version | Purpose |
+|---|---|---|
+| Rust | 1.100 | Language |
+| dora-node-api / dora-message / dora-rs-cli | 1.2.0 | Joining a dora dataflow; must match the robot's dora version |
+| mcap (Rust) | 0.26 | MCAP writing |
+
 ## Infrastructure
 
 | Tool | Purpose |

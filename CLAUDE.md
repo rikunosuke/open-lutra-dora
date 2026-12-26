@@ -40,6 +40,7 @@ A **hybrid architecture** is used: recording via `subprocess` (`ros2 bag record`
 - **Validation takes a ValidationContext as input**: After a recording stops, quality → validation runs automatically as a chain in JobQueue, and results are saved to `validation_result.json`. Builtins live in `backend/app/features/validation/builtins/`; user-defined validators go in `custom/` and are applied on restart. See [docs/domain/custom_validators.md](docs/domain/custom_validators.md).
 - **Upload destinations are pluggable behind a Protocol**: `UploadDestination` (`backend/app/features/upload/destinations/`) abstracts the storage backend; `UPLOAD_DESTINATION` selects the active one (S3-compatible / local filesystem today), and when unset the upload feature is disabled. See [docs/domain/upload.md](docs/domain/upload.md).
 - **Pre-registered recording metadata is master-defined**: Fields are declared in the active recording config's `metadata_fields:` section, filled by operators in the recording bar, and written into each recording's `recording_meta.json` under `metadata` — **always stored as strings**, validated only in the UI. See [docs/domain/metadata.md](docs/domain/metadata.md).
+- **dora dataflows are recorded by a standalone Rust CLI (`dora-recorder/`)**: not connected to the backend yet. It adds its own dynamic node to the running dataflow (or uses one declared in the robot's YAML under `dora run`), never edits or owns the robot's YAML, and redacts `env` values in the copy it stores. Data is stored as Arrow IPC, which the backend cannot decode yet. See [dora-recorder/README.md](dora-recorder/README.md).
 - **Today's collection summary is opt-in per recording config**: shown only when `collection_stats.enabled` is `true` (default `false`). See [docs/domain/collection_stats.md](docs/domain/collection_stats.md).
 
 ## Frontend Architecture
@@ -58,7 +59,7 @@ Uses the **Bulletproof React** pattern. See [docs/ARCHITECTURE.md](docs/ARCHITEC
 
 → Details (test structure, `pragma: no cover` policy, environment constraints): the "Testing" section of [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#testing)
 
-- **Maintain 100% coverage** — verify with `make test-cov`. Tests run on the host (no Docker or rclpy needed). `examples/greengrass/` is outside this requirement (lint only).
+- **Maintain 100% coverage** — verify with `make test-cov`. Tests run on the host (no Docker or rclpy needed). `examples/greengrass/` (lint only) and `dora-recorder/` (`make test-dora-recorder`) are outside this requirement.
 
 ## Coding Style
 

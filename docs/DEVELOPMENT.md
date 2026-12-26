@@ -158,6 +158,8 @@ Per-side variants (`make test-backend`, `make test-cov-frontend`, ...) are liste
 
 Backend tests run on the host with `uv` alone — neither Docker nor rclpy is required. `app.main` imports the rclpy-dependent modules inside the lifespan, so `create_app()` (and therefore every router) is importable without ROS 2. `tests/conftest.py` defaults the `RECORDING_CONFIG` / `OUTPUT_DIR` variables that `Settings` requires, so plain `uv run pytest` and IDE test runners work without a `.env`. The same suite also runs inside the Dev Container.
 
+The [dora recorder](../dora-recorder/README.md) is tested separately with `make test-dora-recorder` (needs Docker, no Rust toolchain). Its unit tests are outside the coverage requirement; joining a dataflow needs a running dora daemon and is not covered by them.
+
 ### Test Layout
 
 → See "Testing" in [STRUCTURE.md](STRUCTURE.md).
@@ -254,6 +256,7 @@ open frontend/coverage/index.html
 ```bash
 make lint    # ruff + mypy (backend) / tsc + biome (frontend)
 make format  # ruff (backend) / biome (frontend)
+make lint-dora-recorder  # rustfmt + clippy (dora recorder, in Docker)
 make -C examples/greengrass lint  # ruff (Fleet Console) / terraform fmt (Greengrass example)
 ```
 
@@ -334,7 +337,7 @@ Which edits are picked up by a restart and which need `make build` differs per c
 
 ## Dependency Updates
 
-Dependency updates are proposed as pull requests by [Renovate](https://docs.renovatebot.com/), configured in [renovate.json](../renovate.json). It covers the backend and example `uv` projects, the frontend `pnpm` project, Node.js / pnpm versions, Dockerfile base images, and GitHub Actions.
+Dependency updates are proposed as pull requests by [Renovate](https://docs.renovatebot.com/), configured in [renovate.json](../renovate.json). It covers the backend and example `uv` projects, the frontend `pnpm` project, the dora recorder's `cargo` project, Node.js / pnpm versions, Dockerfile base images, and GitHub Actions.
 
 - **Two-week cooldown**: a release is proposed only once it has been published for at least 14 days (`minimumReleaseAge`). Until then, the update waits on the Dependency Dashboard issue.
 - **Security fixes are exempt**: updates that fix a known vulnerability (GitHub security advisories and [OSV](https://osv.dev/)) are proposed immediately, labelled `security`. GitHub's Dependabot alerts must be enabled on the repository for the advisory source.

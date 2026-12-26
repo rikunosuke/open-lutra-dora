@@ -14,6 +14,7 @@ open-lutra/
 │   ├── app/                    # Python package (source)
 │   └── tests/                  # Backend tests (mirrors backend/app/)
 ├── frontend/                   # Frontend (React + Vite, Bulletproof React)
+├── dora-recorder/              # Recorder for dora dataflows (Rust; see dora-recorder/README.md)
 ├── simulator/                  # Development simulator (see simulator/README.md)
 ├── config/                     # Recording configs (YAML; selected via RECORDING_CONFIG)
 ├── docs/                       # Documentation

@@ -95,6 +95,18 @@ jobs:
       - name: Test (vitest)
         run: pnpm exec vitest run
 
+  dora-recorder:
+    name: dora recorder (lint + test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Lint (rustfmt + clippy)
+        run: make lint-dora-recorder
+
+      - name: Test (cargo test)
+        run: make test-dora-recorder
+
   greengrass:
     name: Greengrass example (lint)
     runs-on: ubuntu-latest

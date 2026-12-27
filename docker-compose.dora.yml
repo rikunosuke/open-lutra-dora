@@ -1,0 +1,21 @@
+# dora override - records a robot that runs dora instead of ROS 2
+#
+# The Makefile applies this file to the production targets when `.env` sets
+# RECORDER=dora (see docs/domain/dora.md).
+#
+# Without make:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.dora.yml up -d
+
+services:
+  recorder:
+    build: !override
+      context: ./dora-recorder
+    image: open-lutra-dora-recorder:latest
+    command: ["serve"]
+    # dora hands large messages over in shared memory.
+    ipc: host
+    environment:
+      # Name or UUID; only needed when several dataflows run on the robot.
+      DORA_DATAFLOW: ${DORA_DATAFLOW:-}
+    volumes: !override
+      - ${OUTPUT_DIR:-./output}:/data/output

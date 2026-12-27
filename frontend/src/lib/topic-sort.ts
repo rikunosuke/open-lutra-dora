@@ -2,9 +2,10 @@
  *
  * Across every page, topics are sorted by the same rule: "image topics on top,
  * joint (other) topics below, alphabetical within each category". The category is
- * determined by whether the msg_type string contains "Image":
+ * determined by whether the msg_type string contains "image" (in any case):
  *
  * - sensor_msgs/msg/CompressedImage / sensor_msgs/msg/Image → treated as image
+ * - dora/image (assigned by the backend; dora has no message types) → treated as image
  * - Custom message types (vendor-specific or user-defined) → treated as joint
  * - Anything else → treated as joint
  *
@@ -20,7 +21,7 @@ export type TopicCategory = "image" | "other";
 /** Determine the category from a msg_type string. */
 export function getTopicCategory(msgType: string | undefined | null): TopicCategory {
   if (!msgType) return "other";
-  return msgType.includes("Image") ? "image" : "other";
+  return msgType.toLowerCase().includes("image") ? "image" : "other";
 }
 
 /** Category order (image = 0, other = 1). Used as a sort key. */

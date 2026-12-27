@@ -2,7 +2,9 @@
 
 Records the outputs of a running [dora](https://dora-rs.ai/) dataflow to MCAP, without changing the robot's YAML or stopping the robot.
 
-**Status: experimental.** It is a command-line tool that is not connected to the web UI yet. Its recordings can be analyzed, previewed, and exported like ROS 2 recordings once their topics are described in the [recording config](../docs/domain/dora.md); place them in the backend's output directory. Tested with dora 1.2.0 on Docker Desktop only, not on Linux hardware.
+It runs as the [recorder service](../docs/domain/recorder_api.md) behind the web UI ([setup](../docs/domain/dora.md#setup)), or as a command-line tool.
+
+**Status: experimental.** Tested with dora 1.2.0 on Docker Desktop only, not on Linux hardware.
 
 ## Robot setup
 
@@ -15,7 +17,17 @@ Records the outputs of a running [dora](https://dora-rs.ai/) dataflow to MCAP, w
    dora start dataflow.yml --name robot
    ```
 
-## Recording
+## Service
+
+`dora-recorder serve` stays connected to the dataflow and receives every topic, so that the web UI can show live quality and start recordings immediately. It connects again after the dataflow has been restarted.
+
+When the dataflow ends, the process replaces itself (`exec`): the shared memory of the robot's nodes stays mapped until the receiving process ends, and would otherwise pile up on the robot with every restart.
+
+Options are listed by `dora-recorder serve --help`. In OpenLUTRA they are set by `docker-compose.dora.yml`.
+
+## Command line
+
+Recordings made this way appear in the web UI when they are placed in the backend's output directory.
 
 ```bash
 make build-dora-recorder
@@ -30,7 +42,7 @@ dora-recorder record --output /data/output/my_recording                       # 
 dora-recorder record --output /data/output/my_recording2 --topic arm/state    # selected topics
 ```
 
-Stop with Ctrl+C (SIGINT) or SIGTERM. The command returns after the MCAP is closed, which takes about a second. Recording also ends when the dataflow does. Only one recorder can run per robot.
+Stop with Ctrl+C (SIGINT) or SIGTERM. The command returns after the MCAP is closed, which takes about a second. Recording also ends when the dataflow does. Only one recorder can run per robot, including the service.
 
 | Exit code | Meaning |
 |---|---|

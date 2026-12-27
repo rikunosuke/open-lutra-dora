@@ -40,6 +40,8 @@ Robot ──ROS2 topics──▶ Recorder ──HTTP + SSE──▶ Backend (Fas
 | Observation | `rclpy` (lightweight) | Real-time alerts without keeping message contents |
 | Quality analysis | `mcap` Python library | Accurate post-hoc metrics |
 
+Robots that run [dora](https://dora-rs.ai/) instead of ROS 2 are supported experimentally with [another recorder](docs/domain/dora.md).
+
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details.
 
 ## Features
@@ -131,7 +133,7 @@ When the recording config sets `collection_stats.enabled: true` (off by default)
 | [frontend/README.md](frontend/README.md) | Frontend container layout (what a restart picks up, what needs a rebuild) |
 | [docs/domain/](docs/domain/index.md) | Domain notes (DDS gaps, quality analysis, validators, metadata, collection summary, upload, LeRobot export, dora, SSE, recorder API) |
 | [ros2-recorder/](ros2-recorder/README.md) | The service that records and observes ROS 2 topics |
-| [dora-recorder/](dora-recorder/README.md) | Command-line recorder for [dora](https://dora-rs.ai/) dataflows (experimental, not yet available from the web UI) |
+| [dora-recorder/](dora-recorder/README.md) | The same for [dora](https://dora-rs.ai/) dataflows (experimental); also a command-line tool |
 | [examples/](examples/) | Reference snippets (e.g. plugging in custom ROS2 message types, deploying with AWS IoT Greengrass) |
 
 ## Release status

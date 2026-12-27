@@ -15,7 +15,7 @@ open-lutra/
 │   └── tests/                  # Backend tests (mirrors backend/app/)
 ├── frontend/                   # Frontend (React + Vite, Bulletproof React)
 ├── ros2-recorder/              # Recorder service for ROS 2 (Python; see ros2-recorder/README.md)
-├── dora-recorder/              # Recorder for dora dataflows (Rust; see dora-recorder/README.md)
+├── dora-recorder/              # Recorder service for dora dataflows (Rust; see dora-recorder/README.md)
 ├── simulator/                  # Development simulator (see simulator/README.md)
 ├── config/                     # Recording configs (YAML; selected via RECORDING_CONFIG)
 ├── docs/                       # Documentation
@@ -24,6 +24,7 @@ open-lutra/
 ├── .local/                     # Local materials (gitignored)
 ├── docker-compose.yml          # Development environment
 ├── docker-compose.prod.yml     # Production overrides
+├── docker-compose.dora.yml     # Uses the dora recorder (RECORDER=dora)
 ├── Dockerfile                  # Backend image
 ├── Makefile                    # Command collection
 └── .env                        # Environment variables (gitignored)

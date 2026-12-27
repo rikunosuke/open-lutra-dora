@@ -98,6 +98,7 @@ Lint (`make lint`), tests (`make test`), and formatting (`make format`) run on y
 
 ### Prerequisites (Production)
 
+- For a robot that runs dora instead of ROS 2, also follow [dora setup](domain/dora.md#setup)
 - Linux with Docker (Ubuntu 22.04 / 24.04 recommended); ROS 2 itself runs in the container — see [ROS 2 Distro](#ros-2-distro-humble--jazzy)
 - A real robot must be connected to the same network
 - `ros_domain_id` in `config/*.yaml` must match the robot's setting
@@ -163,6 +164,8 @@ The `.env` file holds only infrastructure and connection settings:
 |------|-----------|------|
 | `RECORDING_CONFIG` | _required_ | Path to the recording configuration YAML (startup fails if unset) |
 | `TARGET_ROS_DISTRO` | `humble` | ROS 2 distro of the recorder / simulator images. See [ROS 2 Distro](#ros-2-distro-humble--jazzy) |
+| `RECORDER` | `ros2` | Recorder that the production targets start: `ros2` or `dora`. See [dora setup](domain/dora.md#setup) |
+| `DORA_DATAFLOW` | - | Name or UUID of the dora dataflow; only needed when several are running |
 | `OUTPUT_DIR` | _required_ | Directory where recording data is stored (startup fails if unset) |
 | `HOST` | `0.0.0.0` | Server bind address |
 | `PORT` | `8000` | Server port number |

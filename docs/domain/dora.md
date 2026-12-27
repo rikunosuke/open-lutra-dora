@@ -1,6 +1,19 @@
 # dora Recordings
 
-> How recordings of [dora](https://dora-rs.ai/) robots are analyzed, previewed, and exported. For how they are made, see the [dora recorder](../../dora-recorder/README.md).
+> How to use OpenLUTRA with a [dora](https://dora-rs.ai/) robot (experimental), and how its recordings are read. For how they are made, see the [dora recorder](../../dora-recorder/README.md).
+
+## Setup
+
+1. Prepare the robot as described in the [dora recorder's README](../../dora-recorder/README.md#robot-setup). The robot's dora daemon must run on the same machine as OpenLUTRA, directly on the host.
+2. Write a recording config with a [`dora:` section](#configuration), and select it with `RECORDING_CONFIG`.
+3. Set `RECORDER=dora` in `.env`, then run:
+
+   ```bash
+   make build build-dora-recorder
+   make prod-up
+   ```
+
+The robot can be started before or after OpenLUTRA, and restarted at any time. When the dataflow ends, a running recording is saved and analyzed. The development stack (`make up`) always uses ROS 2.
 
 ## Reading
 
@@ -40,5 +53,5 @@ These are the names to use in the [`lerobot_export` section](lerobot_export.md),
 
 ## Limitations
 
-- The video preview needs JPEG images, as with ROS 2. Uncompressed images can be exported to LeRobot but not previewed.
+- The live image display and the video preview need JPEG images, as with ROS 2. Uncompressed images can be exported to LeRobot but not displayed.
 - Without `stamp`, delays between the sensor and sending are not visible, and the quality report shows `log_time` as the timestamp source.

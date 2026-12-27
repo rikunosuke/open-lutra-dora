@@ -108,12 +108,9 @@ pub fn join(
         ensure_added(cli, &uuid, topics)?;
         return select_inputs(connect(&added_node_id(&uuid))?, topics);
     }
-    eprintln!(
-        "no dataflow found on a dora coordinator; joining as `{DECLARED_NODE_ID}` from the robot's YAML"
-    );
     let connection = connect(DECLARED_NODE_ID).wrap_err_with(|| {
         format!(
-            "could not join the dataflow; start the robot with `dora up` and `dora start`, or \
+            "no dataflow found; start the robot with `dora up` and `dora start`, or \
              declare the `{DECLARED_NODE_ID}` node in its YAML (see `dora-recorder declare`)"
         )
     })?;
@@ -254,7 +251,7 @@ fn select_inputs(
 }
 
 /// Keeps the inputs that carry `topics`, or all of them when `topics` is empty.
-fn select(mut wiring: Wiring, topics: &BTreeSet<String>) -> Result<Wiring> {
+pub fn select(mut wiring: Wiring, topics: &BTreeSet<String>) -> Result<Wiring> {
     if !topics.is_empty() {
         ensure_known(topics, &wiring.values().cloned().collect())?;
         wiring.retain(|_, topic| topics.contains(topic));

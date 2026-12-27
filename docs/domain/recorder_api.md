@@ -7,6 +7,7 @@ The backend does not depend on the robot's middleware. It uses one recorder serv
 | Recorder | Robot |
 |---|---|
 | [ros2-recorder](../../ros2-recorder/README.md) | ROS 2 |
+| [dora-recorder](../../dora-recorder/README.md) (`serve`) | dora |
 
 - **Recordings are exchanged as files.** The recorder writes `<OUTPUT_DIR>/<id>/`, and the backend reads the same directory. Everything else goes over HTTP.
 - **The recorder knows whether a recording is running.** The backend asks instead of remembering, so a recording continues while the backend restarts.

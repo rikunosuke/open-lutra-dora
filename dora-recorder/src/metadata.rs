@@ -25,6 +25,15 @@ pub fn publish_nanos(metadata: &Metadata) -> u64 {
     metadata.timestamp().get_time().to_duration().as_nanos() as u64
 }
 
+/// The parameter `name` as a time in nanoseconds since the Unix epoch, if it is one.
+pub fn stamp_nanos(metadata: &Metadata, name: &str) -> Option<i64> {
+    match metadata.parameters.get(name)? {
+        Parameter::Integer(v) => Some(*v),
+        Parameter::Timestamp(v) => v.timestamp_nanos_opt(),
+        _ => None,
+    }
+}
+
 fn parameter_to_json(parameter: &Parameter) -> Value {
     match parameter {
         Parameter::Bool(v) => json!({ "bool": v }),
@@ -54,6 +63,27 @@ fn float_to_json(value: f64) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use dora_message::uhlc;
+
+    #[test]
+    fn a_stamp_is_an_integer_or_a_datetime() {
+        let mut metadata = Metadata::new(uhlc::HLC::default().new_timestamp());
+        let when = chrono::DateTime::from_timestamp(1, 5).unwrap();
+        metadata
+            .parameters
+            .insert("int".into(), Parameter::Integer(7));
+        metadata
+            .parameters
+            .insert("time".into(), Parameter::Timestamp(when));
+        metadata
+            .parameters
+            .insert("text".into(), Parameter::String("7".into()));
+
+        assert_eq!(stamp_nanos(&metadata, "int"), Some(7));
+        assert_eq!(stamp_nanos(&metadata, "time"), Some(1_000_000_005));
+        assert_eq!(stamp_nanos(&metadata, "text"), None);
+        assert_eq!(stamp_nanos(&metadata, "missing"), None);
+    }
 
     #[test]
     fn parameters_keep_their_type() {

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-A robot data recording system for ROS2-compatible robots. Records topics and outputs them in MCAP format. Targets robot teaching and teleoperation workflows.
+A robot data recording system for ROS2-compatible robots, with experimental support for dora. Records topics and outputs them in MCAP format. Targets robot teaching and teleoperation workflows.
 
 ## Development Commands
 
@@ -20,11 +20,11 @@ Run `make help` for the full target list (per-side variants such as `lint-backen
 
 ## Architecture
 
-The backend is independent of the robot's middleware: a separate **recorder service** (`ros2-recorder/`) records and observes topics, and the backend uses it over HTTP + SSE and a shared directory. The ROS 2 recorder is a **hybrid**: recording via `subprocess` (`ros2 bag record`, memory-isolated), observation via a lightweight `rclpy` node. Quality analysis uses the `mcap` Python library in the backend (accurate post-hoc metrics). → Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+The backend is independent of the robot's middleware: a separate **recorder service** (`ros2-recorder/` or `dora-recorder/`) records and observes topics, and the backend uses it over HTTP + SSE and a shared directory. The ROS 2 recorder is a **hybrid**: recording via `subprocess` (`ros2 bag record`, memory-isolated), observation via a lightweight `rclpy` node. Quality analysis uses the `mcap` Python library in the backend (accurate post-hoc metrics). → Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 ## Key Technical Decisions
 
-- **The recorder has a middleware-independent API**: Any change to it must also be made in [docs/domain/recorder_api.md](docs/domain/recorder_api.md). The recorder only reports observations; live quality is computed in the backend (`backend/app/features/topics/`). The recorder owns the recording state, so a recording continues while the backend restarts. No access control, so it must stay reachable by the backend only.
+- **Recorders share one API**: Any change to it must be made in both recorders and in [docs/domain/recorder_api.md](docs/domain/recorder_api.md). Recorders only report observations; live quality is computed in the backend (`backend/app/features/topics/`). The recorder owns the recording state, so a recording continues while the backend restarts. No access control, so it must stay reachable by the backend only.
 - **Recording runs via subprocess (ROS 2)**: `ros2 bag record -s mcap` runs in a separate process. No buffering on the Python side (for memory safety).
 - **Output format is MCAP**: Explicitly specified via the `-s mcap` option (not the default sqlite3).
 - **Recording configuration is YAML**: Topics, expected Hz, ROS_DOMAIN_ID, validators, etc. are managed via YAML files in the `config/` directory. Switched via the `RECORDING_CONFIG` environment variable.
@@ -41,7 +41,7 @@ The backend is independent of the robot's middleware: a separate **recorder serv
 - **Validation takes a ValidationContext as input**: After a recording stops, quality → validation runs automatically as a chain in JobQueue, and results are saved to `validation_result.json`. Builtins live in `backend/app/features/validation/builtins/`; user-defined validators go in `custom/` and are applied on restart. See [docs/domain/custom_validators.md](docs/domain/custom_validators.md).
 - **Upload destinations are pluggable behind a Protocol**: `UploadDestination` (`backend/app/features/upload/destinations/`) abstracts the storage backend; `UPLOAD_DESTINATION` selects the active one (S3-compatible / local filesystem today), and when unset the upload feature is disabled. See [docs/domain/upload.md](docs/domain/upload.md).
 - **Pre-registered recording metadata is master-defined**: Fields are declared in the active recording config's `metadata_fields:` section, filled by operators in the recording bar, and written into each recording's `recording_meta.json` under `metadata` — **always stored as strings**, validated only in the UI. See [docs/domain/metadata.md](docs/domain/metadata.md).
-- **dora dataflows are recorded by a standalone Rust CLI (`dora-recorder/`)**: not connected to the backend yet. It adds its own dynamic node to the running dataflow (or uses one declared in the robot's YAML under `dora run`), never edits or owns the robot's YAML, and redacts `env` values in the copy it stores. Data is stored as Arrow IPC and shaped like ROS 2 messages at read time (`backend/app/infra/mcap/dora.py`), using the recording config's `dora.topics`. See [dora-recorder/README.md](dora-recorder/README.md) and [docs/domain/dora.md](docs/domain/dora.md).
+- **dora dataflows are recorded by a Rust service (`dora-recorder/`)**: selected with `RECORDER=dora` in `.env` (production targets only); it also works as a standalone CLI. It adds its own dynamic node to the running dataflow (or uses one declared in the robot's YAML under `dora run`), never edits or owns the robot's YAML, and redacts `env` values in the copy it stores. Data is stored as Arrow IPC and shaped like ROS 2 messages at read time (`backend/app/infra/mcap/dora.py`), using the recording config's `dora.topics`. See [dora-recorder/README.md](dora-recorder/README.md) and [docs/domain/dora.md](docs/domain/dora.md).
 - **Today's collection summary is opt-in per recording config**: shown only when `collection_stats.enabled` is `true` (default `false`). See [docs/domain/collection_stats.md](docs/domain/collection_stats.md).
 
 ## Frontend Architecture

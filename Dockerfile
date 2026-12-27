@@ -1,7 +1,7 @@
 # OpenLUTRA - Backend (FastAPI)
 #
 # Independent of the robot's middleware: recording and live monitoring run in a
-# recorder service (ros2-recorder/).
+# recorder service (ros2-recorder/ or dora-recorder/).
 
 FROM ubuntu:24.04
 

@@ -52,6 +52,7 @@
 | Rust | 1.100 | Language |
 | dora-node-api / dora-message / dora-rs-cli | 1.2.0 | Joining a dora dataflow; must match the robot's dora version |
 | mcap (Rust) | 0.26 | MCAP writing |
+| axum / tokio | 0.8 / 1.x | [Recorder API](domain/recorder_api.md) |
 
 ## Infrastructure
 

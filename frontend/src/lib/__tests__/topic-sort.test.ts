@@ -4,6 +4,7 @@ import { getTopicCategory, sortTopicsByCategory } from "../topic-sort";
 describe("getTopicCategory", () => {
   it("returns image when msg_type contains 'Image'", () => {
     expect(getTopicCategory("sensor_msgs/msg/Image")).toBe("image");
+    expect(getTopicCategory("dora/image")).toBe("image");
     expect(getTopicCategory("sensor_msgs/msg/CompressedImage")).toBe("image");
   });
 

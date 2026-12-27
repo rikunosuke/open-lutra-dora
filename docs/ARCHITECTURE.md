@@ -21,9 +21,9 @@
 
 ```
         Robot (or simulator)
-          │ DDS (ROS 2)
+          │ DDS (ROS 2) / dora dataflow
    ┌──────▼───────────────────────┐
-   │ Recorder service             │  ros2-recorder
+   │ Recorder service             │  ros2-recorder or dora-recorder
    │  ├─ records to MCAP ─────────┼──▶ output/ (shared directory)
    │  └─ observes the topics      │         │
    └──────┬───────────────────────┘         │
@@ -39,7 +39,7 @@
    └──────────────────────────────┘
 ```
 
-Only the recorder service depends on the robot's middleware. The [recorder API](domain/recorder_api.md) is the contract that it implements.
+Only the recorder service depends on the robot's middleware. The [recorder API](domain/recorder_api.md) is the contract that every recorder implements.
 
 ### How DDS Communication Works
 
@@ -70,7 +70,7 @@ Robot                                     This system
 
 ## Hybrid Architecture
 
-For ROS 2 robots, this system adopts a "hybrid architecture" that combines three different technologies.
+For ROS 2 robots, this system adopts a "hybrid architecture" that combines three different technologies. (The [dora recorder](../dora-recorder/README.md) records and observes in one Rust process.)
 
 | Function | Technology | Reason |
 |----------|------------|--------|
@@ -132,7 +132,7 @@ Runs as a ROS 2 node in a background thread.
 
 ### dora Recorder
 
-Located in `dora-recorder/`. A standalone command so far: the backend reads its recordings but does not start it. See its [README](../dora-recorder/README.md).
+Located in `dora-recorder/`. See its [README](../dora-recorder/README.md).
 
 ---
 
@@ -146,7 +146,7 @@ Located in `dora-recorder/`. A standalone command so far: the backend reads its 
 
 #### 1. RecordingService
 
-Located in `backend/app/features/recording/`. Starts and stops recordings through the recorder service and writes `recording_meta.json`. The state comes from the recorder, so a recording continues while the backend restarts. When the recorder reports that a recording has ended, by request or by itself, quality analysis and validation are enqueued.
+Located in `backend/app/features/recording/`. Starts and stops recordings through the recorder service and writes `recording_meta.json`. The state comes from the recorder, so a recording continues while the backend restarts. When the recorder reports that a recording has ended, by request or by itself (e.g. the dora dataflow ended), quality analysis and validation are enqueued.
 
 #### 2. TopicMonitorService (real-time monitoring)
 
@@ -498,6 +498,7 @@ Real robot ──DDS── recorder ──HTTP── backend ──HTTP── fr
 ```
 
 - `network_mode: host` on the recorder allows ROS2 DDS discovery to talk to the real robot. The backend joins the host network as well, because the recorder accepts connections from the same machine only
+- `docker-compose.dora.yml` replaces the recorder with the one for dora ([setup](domain/dora.md#setup))
 - The frontend is served by the same Vite dev server as development (`pnpm run dev` on :5173). There is no separate production build or static file server
 - The frontend container is not on the host network, so it reaches the backend through the `backend:host-gateway` entry declared in `extra_hosts`
 

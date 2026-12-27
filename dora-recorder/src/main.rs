@@ -1,5 +1,6 @@
 //! Records the outputs of a running dora dataflow to MCAP.
 
+mod api;
 mod buffer;
 mod descriptor;
 mod drain;
@@ -7,7 +8,9 @@ mod join;
 mod losses;
 mod metadata;
 mod record;
+mod robot;
 mod sink;
+mod state;
 
 use clap::{Args, Parser, Subcommand};
 use eyre::{Result, WrapErr, ensure};
@@ -52,6 +55,21 @@ enum Command {
         #[arg(long, default_value_t = 256)]
         buffer_mb: usize,
     },
+    /// Stay connected to the dataflow and record on request of the backend
+    Serve {
+        #[command(flatten)]
+        dataflow: DataflowArg,
+        /// Directory that holds the recordings
+        #[arg(long, env = "OUTPUT_DIR")]
+        output_dir: PathBuf,
+        #[arg(long, env = "HOST", default_value = "127.0.0.1")]
+        host: String,
+        #[arg(long, env = "PORT", default_value_t = 8001)]
+        port: u16,
+        /// Same as for `record`
+        #[arg(long, default_value_t = 256)]
+        buffer_mb: usize,
+    },
     /// Print the node to add to the robot's YAML when it is started with `dora run`
     Declare {
         /// Topic to receive; repeat for several
@@ -63,8 +81,15 @@ enum Command {
 #[derive(Args)]
 struct DataflowArg {
     /// Name or UUID (default: the only running dataflow; unused without a coordinator)
-    #[arg(long)]
+    #[arg(long, env = "DORA_DATAFLOW")]
     dataflow: Option<String>,
+}
+
+impl DataflowArg {
+    /// Compose passes an unset variable as an empty one.
+    fn name(self) -> Option<String> {
+        self.dataflow.filter(|name| !name.is_empty())
+    }
 }
 
 /// The recording was saved, but messages are known to be missing.
@@ -94,7 +119,7 @@ fn main() -> ExitCode {
 fn run(command: Command) -> Result<ExitCode> {
     match command {
         Command::Topics { dataflow } => {
-            for topic in join::list_topics(&join::SystemDoraCli, dataflow.dataflow.as_deref())? {
+            for topic in join::list_topics(&join::SystemDoraCli, dataflow.name().as_deref())? {
                 println!("{topic}");
             }
             Ok(ExitCode::SUCCESS)
@@ -105,11 +130,27 @@ fn run(command: Command) -> Result<ExitCode> {
             output,
             buffer_mb,
         } => record_until_signalled(
-            dataflow.dataflow.as_deref(),
+            dataflow.name().as_deref(),
             topics.into_iter().collect(),
             output,
             buffer_mb << 20,
         ),
+        Command::Serve {
+            dataflow,
+            output_dir,
+            host,
+            port,
+            buffer_mb,
+        } => {
+            let _lock = lock()?;
+            let config = robot::Config {
+                dataflow: dataflow.name(),
+                output_dir,
+                buffer_size: buffer_mb << 20,
+            };
+            api::serve(&host, port, config)?;
+            Ok(ExitCode::SUCCESS)
+        }
         Command::Declare { topics } => {
             let topics = topics.into_iter().collect();
             print!("{}", join::declaration(&topics)?);

@@ -200,7 +200,7 @@ class Settings(BaseSettings):
     # Recording settings (required; must be set in .env)
     output_dir: Path
 
-    # Recorder service (ros2-recorder). Compose sets it.
+    # Recorder service (ros2-recorder or dora-recorder). Compose sets it.
     recorder_url: str = "http://127.0.0.1:8001"
 
     # Topic monitor settings

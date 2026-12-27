@@ -8,7 +8,7 @@ use serde_json::json;
 use std::{
     collections::BTreeMap,
     fs::File,
-    io::BufWriter,
+    io::{BufWriter, Cursor, Seek, Write},
     path::{Path, PathBuf},
     time::{Duration, Instant},
 };
@@ -24,6 +24,59 @@ struct Channel {
     data_id: u16,
     metadata_id: u16,
     count: u32,
+}
+
+impl Channel {
+    fn add<W: Write + Seek>(writer: &mut mcap::Writer<W>, topic: &str) -> Result<Self> {
+        let metadata_topic = format!("{METADATA_TOPIC_PREFIX}{topic}");
+        Ok(Self {
+            data_id: writer.add_channel(0, topic, "arrow-ipc", &BTreeMap::new())?,
+            metadata_id: writer.add_channel(0, &metadata_topic, "json", &BTreeMap::new())?,
+            count: 0,
+        })
+    }
+
+    fn write<W: Write + Seek>(
+        &mut self,
+        writer: &mut mcap::Writer<W>,
+        log_time: u64,
+        meta: &Metadata,
+        payload: &[u8],
+    ) -> Result<()> {
+        self.count += 1;
+        // The shared sequence number links a message to its metadata.
+        let header = |channel_id| MessageHeader {
+            channel_id,
+            sequence: self.count,
+            log_time,
+            publish_time: metadata::publish_nanos(meta),
+        };
+        let json = metadata::to_json(meta).to_string();
+        writer.write_to_known_channel(&header(self.metadata_id), json.as_bytes())?;
+        writer.write_to_known_channel(&header(self.data_id), payload)?;
+        Ok(())
+    }
+}
+
+fn write_options() -> mcap::WriteOptions {
+    mcap::WriteOptions::new()
+        .compression(None)
+        .chunk_size(Some(CHUNK_SIZE))
+        .profile("dora")
+        .library("open-lutra-dora-recorder")
+}
+
+/// One message in the format of a recording, for display while live.
+pub fn single_message(
+    topic: &str,
+    log_time: u64,
+    meta: &Metadata,
+    payload: &[u8],
+) -> Result<Vec<u8>> {
+    let mut writer = write_options().create(Cursor::new(Vec::new()))?;
+    Channel::add(&mut writer, topic)?.write(&mut writer, log_time, meta, payload)?;
+    writer.finish()?;
+    Ok(writer.into_inner().into_inner())
 }
 
 pub struct Sink {
@@ -46,12 +99,7 @@ impl Sink {
         }
         std::fs::create_dir(dir).wrap_err_with(|| format!("cannot create {}", dir.display()))?;
         let path = dir.join(format!("{}_0.mcap", name.to_string_lossy()));
-        let mut writer = mcap::WriteOptions::new()
-            .compression(None)
-            .chunk_size(Some(CHUNK_SIZE))
-            .profile("dora")
-            .library("open-lutra-dora-recorder")
-            .create(BufWriter::new(File::create(&path)?))?;
+        let mut writer = write_options().create(BufWriter::new(File::create(&path)?))?;
         // Written first so that an interrupted recording still has them.
         writer.write_metadata(&mcap::records::Metadata {
             name: "dora".into(),
@@ -83,35 +131,11 @@ impl Sink {
         payload: &[u8],
     ) -> Result<()> {
         if !self.channels.contains_key(topic) {
-            let metadata_topic = format!("{METADATA_TOPIC_PREFIX}{topic}");
-            let channel = Channel {
-                data_id: self
-                    .writer
-                    .add_channel(0, topic, "arrow-ipc", &BTreeMap::new())?,
-                metadata_id: self.writer.add_channel(
-                    0,
-                    &metadata_topic,
-                    "json",
-                    &BTreeMap::new(),
-                )?,
-                count: 0,
-            };
+            let channel = Channel::add(&mut self.writer, topic)?;
             self.channels.insert(topic.into(), channel);
         }
         let channel = self.channels.get_mut(topic).expect("inserted above");
-        channel.count += 1;
-        // The shared sequence number links a message to its metadata.
-        let header = |channel_id| MessageHeader {
-            channel_id,
-            sequence: channel.count,
-            log_time,
-            publish_time: metadata::publish_nanos(meta),
-        };
-        let json = metadata::to_json(meta).to_string();
-        self.writer
-            .write_to_known_channel(&header(channel.metadata_id), json.as_bytes())?;
-        self.writer
-            .write_to_known_channel(&header(channel.data_id), payload)?;
+        channel.write(&mut self.writer, log_time, meta, payload)?;
         let (first, last) = self.range.unwrap_or((log_time, log_time));
         self.range = Some((first.min(log_time), last.max(log_time)));
         self.flush_if_due()
@@ -238,6 +262,25 @@ mod tests {
         assert_eq!(
             info["topics_with_message_count"][0]["topic_metadata"]["name"],
             "cam/image"
+        );
+    }
+
+    #[test]
+    fn a_single_message_has_the_format_of_a_recording() {
+        let meta = Metadata::new(uhlc::HLC::default().new_timestamp());
+
+        let bytes = single_message("cam/image", 100, &meta, b"payload").unwrap();
+
+        let messages: Vec<_> = mcap::MessageStream::new(&bytes)
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert_eq!(messages[0].channel.topic, "_dora/metadata/cam/image");
+        assert_eq!(messages[1].data.as_ref(), b"payload");
+        assert_eq!(messages[0].sequence, messages[1].sequence);
+        assert_eq!(
+            mcap::Summary::read(&bytes).unwrap().unwrap().channels.len(),
+            2
         );
     }
 

@@ -28,6 +28,8 @@ use std::{
 const POLL_INTERVAL: Duration = Duration::from_millis(50);
 /// `EventStream::recv_timeout` reports its timeout as an error with this prefix.
 /// If it changes, timeouts show up as errors instead of errors being hidden.
+/// The daemon is gone. dora leaves the event stream open in this case.
+const DAEMON_LOST_PREFIX: &str = "fatal event stream error: daemon channel broken";
 const TIMEOUT_PREFIX: &str = "Timeout event stream error";
 
 pub struct Summary {
@@ -49,6 +51,8 @@ pub enum Received {
     Nothing,
     /// The dataflow has ended.
     End,
+    /// The daemon ended without ending the dataflow first, e.g. because it crashed.
+    DaemonLost(String),
 }
 
 /// Waits briefly for the next event of the dataflow.
@@ -60,6 +64,9 @@ pub fn receive(events: &mut EventStream) -> Received {
             metadata,
             data,
         },
+        Some(Event::Error(error)) if error.starts_with(DAEMON_LOST_PREFIX) => {
+            Received::DaemonLost(error)
+        }
         Some(Event::Error(error)) if !error.starts_with(TIMEOUT_PREFIX) => Received::Error(error),
         // `Stop` is followed by the inputs that are still queued.
         Some(_) => Received::Nothing,
@@ -90,6 +97,10 @@ pub fn record(
         }
         match received {
             Received::End => break "dataflow ended",
+            Received::DaemonLost(error) => {
+                recording.add_error(&error);
+                break "daemon lost";
+            }
             Received::Input { id, metadata, data } => {
                 if !recording.accept(&id, metadata, now, || encode(data)) {
                     break "write error";

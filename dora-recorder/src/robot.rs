@@ -177,8 +177,19 @@ fn follow(
         }
 
         let mut end = None;
+        let mut is_connected = true;
         match received {
-            Received::End => end = Some("dataflow ended"),
+            Received::End => {
+                end = Some("dataflow ended");
+                is_connected = false;
+            }
+            Received::DaemonLost(error) => {
+                if let Some(current) = &mut current {
+                    current.recording.add_error(&error);
+                }
+                end = Some("daemon lost");
+                is_connected = false;
+            }
             Received::Input { id, metadata, data } => {
                 let Some(topic) = wiring.get(&id) else {
                     continue;
@@ -226,7 +237,7 @@ fn follow(
             // Receiving goes on while the rest is written to disk.
             thread::spawn(move || finish(current, reason, dropped, &shared, ended_at));
         }
-        if end == Some("dataflow ended") {
+        if !is_connected {
             return;
         }
     }

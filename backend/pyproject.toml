@@ -1,7 +1,7 @@
 [project]
 name = "open-lutra"
 version = "0.7.0"
-description = "ROS2 topic recorder for teleoperation robots (ROS2-standard topics)"
+description = "Robot data recorder for teleoperation robots (ROS 2 and dora)"
 requires-python = ">=3.10"
 license = { text = "Apache-2.0" }
 authors = [{ name = "FastLabel Inc." }]
@@ -20,6 +20,7 @@ dependencies = [
     "pyarrow>=15.0.0",
     "pandas>=2.0.0",
     "boto3>=1.34.0",
+    "httpx>=0.27.0",
 ]
 
 [project.optional-dependencies]
@@ -29,7 +30,6 @@ dev = [
     "pytest>=8.0.0",
     "pytest-asyncio>=0.23.0",
     "pytest-cov>=6.0.0",
-    "httpx>=0.27.0",
     "types-PyYAML>=6.0.0",
     "boto3-stubs[s3]>=1.34.0",
     "botocore-stubs>=1.34.0",
@@ -89,17 +89,15 @@ check_untyped_defs = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["rclpy.*", "sensor_msgs.*", "std_msgs.*", "rosidl_runtime_py.*", "mcap.*", "mcap_ros2.*", "PIL.*", "pandas.*", "pyarrow.*"]
+module = ["mcap.*", "mcap_ros2.*", "PIL.*", "pandas.*", "pyarrow.*"]
 ignore_missing_imports = true
 
 [tool.coverage.run]
 source = ["app"]
 omit = [
     "app/**/__init__.py",
-    "app/infra/ros2/topic_node.py",        # rclpy Node (requires ROS2 runtime)
-    "app/infra/ros2/thread.py",             # rclpy executor thread (requires ROS2 runtime)
     "app/features/config/memory_reader.py", # cgroup/proc filesystem (Docker only)
-    "app/main.py",                          # App lifecycle glue (ROS2 + Docker)
+    "app/main.py",                          # App lifecycle glue
 ]
 
 [tool.coverage.report]

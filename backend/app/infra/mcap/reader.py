@@ -13,6 +13,7 @@ Use as a context manager:
 
 from collections.abc import Iterator
 from dataclasses import dataclass
+from io import BytesIO
 from pathlib import Path
 from types import TracebackType
 from typing import IO, Any
@@ -82,13 +83,15 @@ class MCAPReader:
     so that features only need to worry about iterating MCAPMessage values.
     """
 
-    def __init__(self, path: Path) -> None:  # pragma: no cover - MCAP I/O boundary
+    def __init__(self, path: Path, data: bytes | None = None) -> None:  # pragma: no cover - MCAP I/O boundary
+        """Read the file `path`, or `data` with `path` only naming it in errors."""
         self._path = path
+        self._data = data
         self._file: IO[bytes] | None = None
         self._reader: Any = None  # mcap.reader.McapReader (typed as Any since it lives in the mcap library)
 
     def __enter__(self) -> "MCAPReader":  # pragma: no cover - MCAP I/O boundary
-        self._file = self._path.open("rb")
+        self._file = self._path.open("rb") if self._data is None else BytesIO(self._data)
         try:
             self._reader = make_reader(self._file, decoder_factories=[DecoderFactory()])
         except McapError as e:
@@ -206,6 +209,14 @@ class MCAPReader:
             return self._reader.get_summary()
         except McapError as e:
             raise CorruptedMCAPError.from_cause(self._path, e) from e
+
+
+def read_live_message(data: bytes) -> MCAPMessage:
+    """Decode the MCAP with a single message that the recorder hands out for display."""
+    with MCAPReader(Path("live message"), data) as reader:
+        for message in reader.iter_messages():
+            return message
+    raise CorruptedMCAPError("The recorder sent an MCAP without a message")
 
 
 def find_mcap_files(folder: Path) -> list[Path]:

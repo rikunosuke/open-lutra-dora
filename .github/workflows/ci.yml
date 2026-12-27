@@ -12,14 +12,11 @@ concurrency:
 
 jobs:
   backend:
-    name: Backend (lint + test, Python ${{ matrix.python }})
+    name: Backend (lint + test)
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        # Python of the ROS 2 distros the backend image supports: Humble (3.10) and Jazzy (3.12)
-        python: ["3.10", "3.12"]
     env:
-      UV_PYTHON: ${{ matrix.python }}
+      # Python of the backend image
+      UV_PYTHON: "3.12"
     defaults:
       run:
         working-directory: backend
@@ -32,7 +29,7 @@ jobs:
           enable-cache: true
 
       - name: Set up Python
-        run: uv python install ${{ matrix.python }}
+        run: uv python install
 
       - name: Install dependencies
         run: uv sync --extra dev
@@ -51,6 +48,41 @@ jobs:
         run: |
           uv run python -m app.openapi > ../frontend/openapi.json
           git diff --exit-code -- ../frontend/openapi.json
+
+  ros2-recorder:
+    name: ROS 2 recorder (lint + test, Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # Python of the supported ROS 2 distros: Humble (3.10) and Jazzy (3.12)
+        python: ["3.10", "3.12"]
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+    defaults:
+      run:
+        working-directory: ros2-recorder
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - name: Lint (ruff)
+        run: uv run ruff check recorder/ tests/
+
+      - name: Type check (mypy)
+        run: uv run mypy recorder/
+
+      - name: Test + coverage (pytest)
+        run: uv run pytest tests/ -v --cov=recorder --cov-report=term-missing --cov-fail-under=100
 
   frontend:
     name: Frontend (lint + test + build)

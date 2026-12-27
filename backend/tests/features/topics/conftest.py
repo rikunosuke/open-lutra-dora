@@ -1,36 +1,35 @@
 """Shared fixtures for the topic monitoring tests."""
 
-from unittest.mock import MagicMock
-
 import pytest
 
-from app.features.topics.service import TopicMonitorService
+from app.features.topics import TopicMonitorService
+from app.infra.recorder import Arrival, RecorderEvent, RecorderTopic
 from app.shared.log_manager import LogManager
+
+
+def make_event(
+    time: float,
+    topics: dict[str, str | None],
+    messages: dict[str, list[Arrival]] | None = None,
+    *,
+    qos: str = "RELIABLE",
+    error: str | None = None,
+) -> RecorderEvent:
+    return RecorderEvent(
+        connected=True,
+        recording=None,
+        last_recording=None,
+        time=time,
+        topics=[RecorderTopic(name=name, type=msg_type, qos=qos, error=error) for name, msg_type in topics.items()],
+        messages=messages or {},
+    )
 
 
 @pytest.fixture
 def log_manager() -> LogManager:
-    """Test LogManager."""
     return LogManager(max_entries=100)
 
 
 @pytest.fixture
-def mock_subscriber() -> MagicMock:
-    """Test TopicSubscriber mock."""
-    subscriber = MagicMock()
-    subscriber.discover_topics.return_value = []
-    subscriber.subscribe_topic.return_value = "RELIABLE"
-    subscriber.convert_message.return_value = {"data": "test"}
-    return subscriber
-
-
-@pytest.fixture
-def monitor(log_manager: LogManager, mock_subscriber: MagicMock) -> TopicMonitorService:
-    """Test TopicMonitorService (subscriber preconfigured)."""
-    service = TopicMonitorService(
-        subscribed_topics=["/joint_states"],
-        log_manager=log_manager,
-        gap_threshold_sec=3.0,
-    )
-    service.set_subscriber(mock_subscriber)
-    return service
+def monitor(log_manager: LogManager) -> TopicMonitorService:
+    return TopicMonitorService(subscribed_topics=["/joint_states"], log_manager=log_manager, gap_threshold_sec=3.0)

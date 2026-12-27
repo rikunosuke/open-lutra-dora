@@ -4,7 +4,7 @@
 RecipeFormatVersion: "2020-01-25"
 ComponentName: ${COMPONENT_NAME}
 ComponentVersion: ${COMPONENT_VERSION}
-ComponentDescription: OpenLUTRA ${IMAGE_TAG} backend and frontend, run with Docker Compose.
+ComponentDescription: OpenLUTRA ${IMAGE_TAG} backend, recorder, and frontend, run with Docker Compose.
 ComponentPublisher: ${COMPONENT_PUBLISHER}
 ComponentDependencies:
   aws.greengrass.DockerApplicationManager:
@@ -44,6 +44,7 @@ Manifests:
         Timeout: 60
     Artifacts:
       - URI: docker:${REGISTRY}/open-lutra-backend:${IMAGE_TAG}
+      - URI: docker:${REGISTRY}/open-lutra-ros2-recorder:${IMAGE_TAG}
       - URI: docker:${REGISTRY}/open-lutra-frontend:${IMAGE_TAG}
       - URI: ${ARTIFACT_PREFIX}/compose.yml
       - URI: ${ARTIFACT_PREFIX}/fastdds.xml

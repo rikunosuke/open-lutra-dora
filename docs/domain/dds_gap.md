@@ -343,7 +343,7 @@ This project addresses this by starting the recording process with `--start-paus
 
 Reported frequency: "3-4 out of 10 recording sessions" ([rosbag2 #967](https://github.com/ros2/rosbag2/issues/967)).
 
-This project avoids the issue by pre-detecting the publisher's QoS in TopicMonitor and explicitly passing it via `--qos-profile-overrides-path`.
+This project avoids the issue by pre-detecting the publisher's QoS in the ROS 2 recorder and explicitly passing it via `--qos-profile-overrides-path`.
 
 #### Multicast join timing
 
@@ -531,7 +531,7 @@ If the process was **launched via subprocess** with stdout/stderr set to `subpro
 
 Symptom observed on the real robot: a 9.8s recording produces `end_early_sec` (based on `header.stamp`) of 0.66-1.86s (varies per camera). The robot's `/mcap/*` is not affected, suggesting the cause is not the MCAP writer itself but **the publisher-side backlog being truncated before flush**.
 
-**Workaround in this project**: a pty is used to **bundle stdin/stdout/stderr into a single channel**, so from `ros2 bag record`'s perspective it sees a complete TTY environment. A drain thread continuously reads from the pty master to prevent the pty buffer from filling during cleanup. This eliminates the end-of-recording loss and produces the same behavior as a direct terminal launch. See `bag_record()` in [backend/app/infra/ros2/command.py](../../backend/app/infra/ros2/command.py) and `RecordProcess` in [backend/app/infra/ros2/record_process.py](../../backend/app/infra/ros2/record_process.py) for the implementation.
+**Workaround in this project**: a pty is used to **bundle stdin/stdout/stderr into a single channel**, so from `ros2 bag record`'s perspective it sees a complete TTY environment. A drain thread continuously reads from the pty master to prevent the pty buffer from filling during cleanup. This eliminates the end-of-recording loss and produces the same behavior as a direct terminal launch. See `bag_record()` in [ros2-recorder/recorder/command.py](../../ros2-recorder/recorder/command.py) and `RecordProcess` in [ros2-recorder/recorder/record_process.py](../../ros2-recorder/recorder/record_process.py) for the implementation.
 
 ### 6.6 Clock skew between log_time and header.stamp
 
@@ -635,7 +635,7 @@ This project runs on Fast DDS, so the file is a Fast DDS profiles XML:
 </dds>
 ```
 
-Point to it via an environment variable: `export FASTRTPS_DEFAULT_PROFILES_FILE=/path/to/fastdds.xml` (Humble ships Fast DDS 2.6 and Jazzy 2.14; both still use the `FASTRTPS_` prefix). Because the recording subprocess inherits the backend's environment (`app/infra/ros2/command.py`), setting it on the container covers both the rclpy monitor and `ros2 bag record`.
+Point to it via an environment variable: `export FASTRTPS_DEFAULT_PROFILES_FILE=/path/to/fastdds.xml` (Humble ships Fast DDS 2.6 and Jazzy 2.14; both still use the `FASTRTPS_` prefix). Because the recording subprocess inherits the recorder service's environment, setting it on the recorder container covers both the rclpy monitor and `ros2 bag record`.
 
 QoS written in this file is normally discarded: `rmw_fastrtps_cpp` overwrites it with the QoS coming from the ROS 2 API. `RMW_FASTRTPS_USE_QOS_FROM_XML=1` reverses that precedence, but it then competes with the per-topic reliability this project passes through `--qos-profile-overrides-path` (see §3.4), so the two should not be mixed casually.
 

@@ -6,11 +6,11 @@
 
 | Library | Version | Purpose |
 |---|---|---|
-| Python | 3.10 (Humble) / 3.12 (Jazzy) | Language — the backend runs on both ([ROS 2 Distro](SETUP.md#ros-2-distro-humble--jazzy)) |
+| Python | 3.12 | Language |
 | FastAPI | 0.110+ | REST API / SSE |
 | uvicorn | latest | ASGI server |
 | pydantic / pydantic-settings | 2.6+ | Validation / settings management |
-| rclpy | (ROS2 Humble / Jazzy) | Topic subscription / real-time monitoring |
+| httpx | 0.27+ | Client of the recorder service |
 | mcap / mcap-ros2-support | 1.1+ | MCAP file analysis / CDR deserialization |
 | Pillow | 10.0+ | Image processing |
 | boto3 | 1.34+ | S3 client for the upload feature (also covers any S3-compatible endpoint: MinIO / R2 / LocalStack) |
@@ -35,6 +35,15 @@
 | TanStack Virtual | 3.x | List virtualization (recordings table) |
 | lucide-react | latest | Icons |
 | uPlot | 1.6+ | Time-series charts |
+
+## ROS 2 Recorder
+
+| Library | Version | Purpose |
+|---|---|---|
+| Python | 3.10 (Humble) / 3.12 (Jazzy) | Language — runs on both ([ROS 2 Distro](SETUP.md#ros-2-distro-humble--jazzy)) |
+| rclpy / `ros2 bag` | (ROS2 Humble / Jazzy) | Topic observation / recording |
+| FastAPI / uvicorn | 0.110+ / latest | [Recorder API](domain/recorder_api.md) |
+| mcap | 1.1+ | Handing single messages to the backend |
 
 ## dora Recorder
 

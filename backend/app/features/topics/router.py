@@ -2,13 +2,14 @@
 
 import asyncio
 import json
-import logging
 from collections.abc import AsyncGenerator
+from contextlib import suppress
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
 
-from app.dependencies import MonitorDep
+from app.dependencies import MonitorDep, RecorderClientDep
+from app.features.topics.live import read_image, read_message, read_positions
 from app.features.topics.schemas import (
     LatestMessageResponse,
     LiveToggleResponse,
@@ -16,9 +17,8 @@ from app.features.topics.schemas import (
     SubscriptionResponse,
     TopicsResponse,
 )
+from app.infra.recorder import RecorderUnavailableError
 from app.shared.log_manager import get_log_manager
-
-logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/topics", tags=["topics"])
 
@@ -34,24 +34,22 @@ async def list_topics(monitor: MonitorDep) -> TopicsResponse:
 
 @router.get("/message", response_model=LatestMessageResponse, operation_id="getTopicMessage")
 async def get_latest_message(
-    monitor: MonitorDep,
+    recorder: RecorderClientDep,
     topic: str = Query(..., description="Topic name (e.g. /joint_states)"),
 ) -> LatestMessageResponse:
-    """Return the latest message data for the given topic.
+    """Return the next message of the given topic.
 
-    On-demand capture mode: the first request only raises a flag and returns
-    null; the next received message populates ``latest_message``. Clients
-    re-fetch via ``refetchInterval`` to pick up the actual data. The contents
-    of ``message`` depend on the ROS message type (``msg_type``) and the
-    structure varies dynamically.
+    ``message`` is null when none arrives within about a second. Its structure
+    depends on the message type (``msg_type``).
     """
-    return LatestMessageResponse(message=monitor.get_latest_message(topic))
+    return LatestMessageResponse(message=await read_message(recorder, topic))
 
 
 @router.get("/image/stream", operation_id="streamTopicImage")  # pragma: no cover
 async def stream_topic_image(
     request: Request,
     monitor: MonitorDep,
+    recorder: RecorderClientDep,
     topic: str = Query(..., description="Image topic name"),
 ) -> StreamingResponse:
     """MJPEG stream: deliver an image topic in real time.
@@ -63,7 +61,7 @@ async def stream_topic_image(
         while True:
             if await request.is_disconnected():
                 break
-            raw = monitor.get_live_raw_image(topic)
+            raw = await read_image(recorder, topic)
             if raw:
                 yield (
                     b"--frame\r\n"
@@ -115,6 +113,7 @@ async def stop_live(
 async def stream_live_positions(
     request: Request,
     monitor: MonitorDep,
+    recorder: RecorderClientDep,
     topic: str = Query(..., description="Sensor topic name"),
 ) -> StreamingResponse:
     """SSE stream: deliver sensor positions captured in Live mode at 30fps."""
@@ -123,7 +122,7 @@ async def stream_live_positions(
         while True:
             if await request.is_disconnected():
                 break
-            result = monitor.get_live_positions(topic)
+            result = await read_positions(recorder, topic) if monitor.is_live(topic) else None
             if result is not None:
                 yield f"data: {json.dumps(result)}\n\n"
             await asyncio.sleep(1 / 30)
@@ -156,10 +155,14 @@ async def resume_monitor(monitor: MonitorDep) -> None:  # pragma: no cover
 @router.put("/subscriptions", response_model=SubscriptionResponse, operation_id="updateSubscriptions")
 async def update_subscriptions(
     monitor: MonitorDep,
+    recorder: RecorderClientDep,
     request: SubscriptionRequest,
 ) -> SubscriptionResponse:
     """Update the set of subscribed topics being monitored."""
     subscribed = monitor.update_subscriptions(request.topics)
+    # The recorder is told again whenever it becomes available.
+    with suppress(RecorderUnavailableError):
+        await recorder.set_subscriptions(monitor.wanted_topics)
     return SubscriptionResponse(subscribed=subscribed)
 
 

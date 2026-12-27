@@ -1,23 +1,39 @@
-# Artifact of the Greengrass component. Both images share IMAGE_TAG so the
-# frontend and backend are always deployed as a matching pair.
+# Artifact of the Greengrass component. All images share IMAGE_TAG so that
+# they are always deployed as a matching set.
 # Host networking is required for ROS 2 DDS discovery (Linux only).
 
 name: open-lutra
 
 services:
-  backend:
-    image: ${REGISTRY:?}/open-lutra-backend:${IMAGE_TAG:?}
+  recorder:
+    image: ${REGISTRY:?}/open-lutra-ros2-recorder:${IMAGE_TAG:?}
     network_mode: host
+    # A recording in progress is saved when the service stops.
+    stop_grace_period: 30s
     environment:
+      # Its API has no access control, so only this machine may reach it.
+      HOST: 127.0.0.1
+      PORT: "8001"
       RMW_IMPLEMENTATION: rmw_fastrtps_cpp
       OUTPUT_DIR: /data/output
       RECORDING_CONFIG: /app/config/${RECORDING_CONFIG_FILE:?}
-      DEBUG: "false"
-      # Read by both the rclpy monitor and the `ros2 bag record` subprocess.
+      # Read by both the rclpy node and the `ros2 bag record` subprocess.
       FASTRTPS_DEFAULT_PROFILES_FILE: /app/fastdds.xml
     volumes:
       - ${CONFIG_DIR:?}:/app/config:ro
       - ${FASTDDS_PROFILES:?}:/app/fastdds.xml:ro
+      - ${OUTPUT_DIR:?}:/data/output
+
+  backend:
+    image: ${REGISTRY:?}/open-lutra-backend:${IMAGE_TAG:?}
+    network_mode: host
+    environment:
+      RECORDER_URL: http://127.0.0.1:8001
+      OUTPUT_DIR: /data/output
+      RECORDING_CONFIG: /app/config/${RECORDING_CONFIG_FILE:?}
+      DEBUG: "false"
+    volumes:
+      - ${CONFIG_DIR:?}:/app/config:ro
       - ${OUTPUT_DIR:?}:/data/output
 
   frontend:

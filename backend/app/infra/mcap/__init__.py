@@ -3,6 +3,7 @@
 Features should import only what they need via `from app.infra.mcap import ...`.
 """
 
+from app.infra.mcap.display import message_to_dict
 from app.infra.mcap.messages import (
     extract_joint_names,
     extract_joint_positions,
@@ -14,6 +15,7 @@ from app.infra.mcap.reader import (
     MCAPMessage,
     MCAPReader,
     find_mcap_files,
+    read_live_message,
 )
 from app.infra.mcap.timestamp import resolve_timestamp_ns, resolve_timestamp_sec
 
@@ -26,6 +28,8 @@ __all__ = [
     "extract_joint_positions",
     "find_mcap_files",
     "is_image_message",
+    "message_to_dict",
+    "read_live_message",
     "resolve_timestamp_ns",
     "resolve_timestamp_sec",
 ]

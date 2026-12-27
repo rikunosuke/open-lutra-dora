@@ -3,7 +3,7 @@ resource "aws_ecr_repository" "image" {
 
   name = "open-lutra-${each.key}"
   # A tag always points at the same image, so a component version keeps
-  # resolving to the backend/frontend pair it was released with.
+  # resolving to the set of images it was released with.
   image_tag_mutability = "IMMUTABLE"
 
   image_scanning_configuration {

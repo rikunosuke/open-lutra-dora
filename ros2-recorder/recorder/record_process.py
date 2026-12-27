@@ -25,7 +25,7 @@ import subprocess
 import threading
 import time
 
-from app.infra.ros2.distro import RosDistro
+from recorder.distro import RosDistro
 
 logger = logging.getLogger(__name__)
 

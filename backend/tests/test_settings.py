@@ -382,3 +382,11 @@ class TestGetSettings:
         monkeypatch.setenv("OUTPUT_DIR", str(tmp_path))
         s = get_settings()
         assert isinstance(s, Settings)
+
+
+def test_stamp_is_the_header_unless_the_dora_topic_names_another(tmp_path: Path) -> None:
+    config = tmp_path / "robot.yaml"
+    config.write_text("dora: { topics: { arm/state: { stamp: stamp_ns }, arm/raw: {} } }")
+    settings = Settings(recording_config=str(config), output_dir=tmp_path)
+    names = ["arm/state", "arm/raw", "/joint_states"]
+    assert [settings.resolve_stamp(name) for name in names] == ["stamp_ns", "header.stamp", "header.stamp"]

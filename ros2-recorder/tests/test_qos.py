@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from app.infra.ros2 import QoSOverrideFile
+from recorder.qos import QoSOverrideFile
 
 
 class TestQoSOverrideFile:

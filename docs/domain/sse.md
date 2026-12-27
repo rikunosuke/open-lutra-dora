@@ -38,7 +38,7 @@ Sends the current queue snapshot on connect, then streams status-change events. 
 
 ## `GET /api/topics/live/stream?topic=...` — Live-mode sensor positions
 
-Unnamed `data:` events (the default `message` event) carrying the latest position array of the selected sensor topic, sent at 30fps while Live mode is on.
+Unnamed `data:` events (the default `message` event) carrying the latest position array of the selected sensor topic, sent at up to 30fps while Live mode is on.
 
 ## How SSE data reaches the UI
 

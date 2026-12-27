@@ -7,11 +7,8 @@ ros2 bag record.
 import contextlib
 import logging
 import tempfile
-from pathlib import Path
 
 logger = logging.getLogger(__name__)
-
-_TMP_DIR = Path(__file__).resolve().parent.parent.parent / "tmp"
 
 
 class QoSOverrideFile:
@@ -21,8 +18,6 @@ class QoSOverrideFile:
     """
 
     def __init__(self, overrides: dict[str, str]) -> None:
-        _TMP_DIR.mkdir(exist_ok=True)
-
         # Generate YAML (reliability per topic)
         lines: list[str] = []
         for topic_name, reliability in overrides.items():
@@ -36,7 +31,6 @@ class QoSOverrideFile:
             mode="w",
             suffix=".yaml",
             prefix="qos_override_",
-            dir=_TMP_DIR,
             delete=True,
         )
         self._file.write(yaml_content)

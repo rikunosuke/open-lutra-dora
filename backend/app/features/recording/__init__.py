@@ -1,25 +1,16 @@
 """Recording feature.
 
 Public API:
-    ROS2BagRecorder: subprocess-based recording service
-    RecorderStatus / StopResult: status data
-    AlreadyRecordingError / NotRecordingError / RecorderError: exceptions
+    RecordingService: records through the recorder service
+    StartedRecording / RecordingResult / RecordingState: status data
 """
 
-from app.features.recording.models import (
-    AlreadyRecordingError,
-    NotRecordingError,
-    RecorderError,
-    RecorderStatus,
-    StopResult,
-)
-from app.features.recording.service import ROS2BagRecorder
+from app.features.recording.models import RecordingResult, RecordingState, StartedRecording
+from app.features.recording.service import RecordingService
 
 __all__ = [
-    "AlreadyRecordingError",
-    "NotRecordingError",
-    "ROS2BagRecorder",
-    "RecorderError",
-    "RecorderStatus",
-    "StopResult",
+    "RecordingResult",
+    "RecordingService",
+    "RecordingState",
+    "StartedRecording",
 ]

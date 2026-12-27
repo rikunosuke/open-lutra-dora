@@ -8,7 +8,7 @@
 - [Directory Structure](STRUCTURE.md)
 - [Overview](#overview)
 - [Hybrid Architecture](#hybrid-architecture)
-- [dora Recorder](../dora-recorder/README.md) (standalone command; the backend reads its recordings but does not start it yet)
+- [Recorder Services](#recorder-services)
 - [Backend Structure](#backend-structure)
 - [Frontend Structure](#frontend-structure)
 - [Data Flow](#data-flow)
@@ -20,41 +20,30 @@
 ## Overview
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                  ROS2 Network                                │
-│   Robot (or simulator) publishes topics                      │
-└────────────────┬────────────────────────────────────────────┘
-                 │ DDS (peer-to-peer, CDR serialization)
-        ┌────────┴────────────┐
-        │                     │
-   ┌────▼──────┐        ┌────▼───────────┐
-   │subprocess │        │ rclpy Node     │
-   │ros2 bag   │        │ TopicMonitor   │
-   │record     │        │ (lightweight)  │
-   └────┬──────┘        └────┬───────────┘
-        │                    │
-   Writes MCAP          Python method calls
-   file                       │
-        │               ┌───▼───────────┐
-        │               │ FastAPI       │
-        │               │ Backend       │
-        │               └───┬───────────┘
-        │                   │ SSE / REST API
-        │               ┌───▼───────────┐
-        │               │ React         │
-        │               │ Frontend      │
-        │               └───────────────┘
-        │
-   ┌────▼──────────────────┐
-   │ After recording stops │
-   │ mcap Python library   │
-   │ runs quality analysis │
-   └───────────────────────┘
+        Robot (or simulator)
+          │ DDS (ROS 2)
+   ┌──────▼───────────────────────┐
+   │ Recorder service             │  ros2-recorder
+   │  ├─ records to MCAP ─────────┼──▶ output/ (shared directory)
+   │  └─ observes the topics      │         │
+   └──────┬───────────────────────┘         │
+          │ HTTP + SSE (recorder API)       │ mcap Python library
+   ┌──────▼───────────────────────┐         │
+   │ Backend (FastAPI)            │◀────────┘
+   │  live quality, analysis,     │
+   │  preview, export, upload     │
+   └──────┬───────────────────────┘
+          │ SSE / REST API
+   ┌──────▼───────────────────────┐
+   │ Frontend (React)             │
+   └──────────────────────────────┘
 ```
+
+Only the recorder service depends on the robot's middleware. The [recorder API](domain/recorder_api.md) is the contract that it implements.
 
 ### How DDS Communication Works
 
-The robot (or simulator) communicates with this system over **DDS (Data Distribution Service)**.
+A ROS 2 robot (or the simulator) communicates with this system over **DDS (Data Distribution Service)**.
 
 ```
 Robot                                     This system
@@ -81,40 +70,40 @@ Robot                                     This system
 
 ## Hybrid Architecture
 
-This system adopts a "hybrid architecture" that combines three different technologies.
+For ROS 2 robots, this system adopts a "hybrid architecture" that combines three different technologies.
 
 | Function | Technology | Reason |
 |----------|------------|--------|
 | Recording | `subprocess` (`ros2 bag record`) | Memory isolation. Even long recordings do not pressure the Python process's memory |
-| Real-time monitoring | `rclpy` (ROS2 Python) | Automatic topic discovery, frequency monitoring, and gap detection in real time |
+| Real-time monitoring | `rclpy` (ROS2 Python) | Automatic topic discovery and observation of every message's arrival |
 | Quality analysis | `mcap` Python library | Analyzes the MCAP file after recording to compute accurate metrics |
 
 ### Why split them?
 
 **Why use a subprocess for recording**: `ros2 bag record` is a C++ optimized tool that runs stably even with high-frequency, high-volume data. If Python (rclpy) received and stored every message, memory would grow and risk crashing during long recordings. Delegating to a subprocess fully isolates the recording process's memory from the application's.
 
-**Why use rclpy for monitoring**: Real-time topic subscription requires ROS2 DDS communication. Running as an rclpy node enables automatic topic discovery (DDS discovery) and message reception. Unlike recording, however, it is designed to be lightweight — keeping only the latest message per topic.
+**Why use rclpy for monitoring**: Real-time topic subscription requires ROS2 DDS communication. Running as an rclpy node enables automatic topic discovery (DDS discovery) and message reception. Unlike recording, however, it is designed to be lightweight — it notes when each message arrived and does not keep its contents.
 
 **Why use the mcap library for quality analysis**: Real-time data during recording is only approximate. Analyzing the MCAP file directly after recording lets us compute accurate quality metrics from every message's timestamp.
 
 ---
 
-## Backend Structure
+## Recorder Services
 
-### Directory Structure
+→ API: [Recorder API](domain/recorder_api.md)
 
-→ See the "Backend" section of [STRUCTURE.md](STRUCTURE.md).
+### ROS 2 Recorder
 
-### Core Services
+Located in `ros2-recorder/`.
 
-#### 1. ROS2BagRecorder (subprocess recording)
+#### Recording (`bag_recorder.py`, `record_process.py`)
 
 Runs `ros2 bag record -s mcap --start-paused` as a child process.
 
 ```
-FastAPI → ROS2BagRecorder.start(topics, qos_overrides)
-  ├─ Creates the output_dir/{timestamp}/ folder
-  ├─ Generates a QoS override YAML in tmp/ (when qos_overrides is provided)
+POST /recordings
+  ├─ Creates the output_dir/{id}/ folder
+  ├─ Generates a QoS override YAML in the system temp directory
   ├─ Creates a pty, bundling stdin/stdout/stderr into it, then subprocess.Popen
   │   ("ros2 bag record -s mcap --start-paused --qos-profile-overrides-path ... -o ... topic1 ...")
   ├─ Continuously drains pty output (prevents PIPE stalls during cleanup)
@@ -133,17 +122,42 @@ Graceful shutdown on stop:
 4. Stop the pty drain thread and close the pty master
 5. Delete the temporary QoS override file
 
-#### 2. TopicMonitor (rclpy real-time monitoring)
+#### Observation (`monitor.py`, `node.py`)
 
-Runs as a ROS2 node in a background thread.
+Runs as a ROS 2 node in a background thread.
 
-- **Automatic topic discovery**: Scans the ROS2 network every 5 seconds
-- **QoS auto-matching**: Detects publisher QoS and auto-adjusts subscriber QoS
-- **Lightweight subscription**: Keeps only the latest message per topic (no history buffer)
-- **Frequency monitoring**: Measured Hz from message intervals + auto-learns the reference Hz after 50 entries
-- **Gap detection**: Records gaps that exceed 3× the expected interval
+- **Automatic topic discovery**: Scans the ROS 2 network every 5 seconds
+- **QoS auto-matching**: Detects each publisher's QoS for its own subscriptions and for recordings ([details](#how-qos-auto-matching-works))
+- **Lightweight subscription**: Receives serialized messages and passes on their arrival times. A message is decoded only when its `header.stamp` is needed, and its contents are kept only when the backend asks for the next message
+
+### dora Recorder
+
+Located in `dora-recorder/`. A standalone command so far: the backend reads its recordings but does not start it. See its [README](../dora-recorder/README.md).
+
+---
+
+## Backend Structure
+
+### Directory Structure
+
+→ See the "Backend" section of [STRUCTURE.md](STRUCTURE.md).
+
+### Core Services
+
+#### 1. RecordingService
+
+Located in `backend/app/features/recording/`. Starts and stops recordings through the recorder service and writes `recording_meta.json`. The state comes from the recorder, so a recording continues while the backend restarts. When the recorder reports that a recording has ended, by request or by itself, quality analysis and validation are enqueued.
+
+#### 2. TopicMonitorService (real-time monitoring)
+
+Located in `backend/app/features/topics/`. Computes the live quality from the arrivals that the recorder reports every 0.5 seconds.
+
+- **Frequency monitoring**: Measured Hz from message intervals + auto-learns the reference Hz
+- **Gap detection**: Logs a topic that was silent for longer than `GAP_THRESHOLD_SEC`
 - **Quality metrics**: Computes `loss_rate` and `continuity_score` in real time
-- **Thread safety**: All public methods are protected by a `threading.Lock`
+- **The recorder's clock**: All timing uses the clock of the recorder's events, so delays between the two services do not look like losses
+
+`app/recorder_link.py` keeps the connection to the recorder and passes its events to both services.
 
 #### 3. MCAPAnalyzer (quality analysis)
 
@@ -234,9 +248,9 @@ ValidationRunner.run(report, recording_dir, mcap_path, recording_meta)
 
 Managed by the `lifespan` function in `backend/app/main.py`:
 
-1. **Startup**: Initialize rclpy → start TopicMonitorThread → create ROS2BagRecorder → load custom validators (`load_custom_validators()`)
+1. **Startup**: Load custom validators (`load_custom_validators()`) → start the JobQueue worker → follow the recorder service (reconnects whenever it is not available)
 2. **Running**: FastAPI handles HTTP/SSE requests
-3. **Shutdown**: Stop recording if active → stop TopicMonitorThread → shut down rclpy
+3. **Shutdown**: Stop following the recorder. A running recording continues
 
 ---
 
@@ -393,7 +407,7 @@ Clicking the details panel header navigates to the MCAP detail page (`/recording
 **Unified topic ordering**:
 
 - LiveTopics / the Topic list on the MCAP detail page / Timeline Heatmap all share the order **"image topics on top, joint (other) below, alphabetical within each category"**
-- Implemented by the shared helper [`lib/topic-sort.ts`](../frontend/src/lib/topic-sort.ts) via `sortTopicsByCategory()`. Determined by whether the `msg_type` string contains `Image` (custom message types fall into the joint side)
+- Implemented by the shared helper [`lib/topic-sort.ts`](../frontend/src/lib/topic-sort.ts) via `sortTopicsByCategory()`. Determined by whether the `msg_type` string contains `image`, in any case (custom message types fall into the joint side)
 - Intent: eliminate the confusion of the same topic appearing in different positions on different pages
 
 **Left/right panel coordination**:
@@ -410,46 +424,7 @@ Clicking the details panel header navigates to the MCAP detail page (`/recording
 
 ### How QoS Auto-Matching Works
 
-Messages are not delivered when publisher and subscriber QoS do not match. In this system, the QoS detected by TopicMonitor is propagated to the recording process so that recordings use the correct QoS without manual configuration.
-
-```
-┌──────────────┐                ┌──────────────────────┐
-│ Robot         │                │ TopicMonitor (rclpy) │
-│ Publisher     │  DDS Discovery │                      │
-│ QoS: RELIABLE │ ◀─────────────▶│ get_publishers_info  │
-└──────────────┘                │  _by_topic()         │
-                                │                      │
-                                │ → QoS: RELIABLE [auto]│
-                                └──────────┬───────────┘
-                                           │ get_topic_stats()
-                                           │ (qos_reliability field)
-                                           ▼
-                                ┌──────────────────────┐
-                                │ recording/router.py  │
-                                │ _get_qos_overrides() │
-                                │                      │
-                                │ → {"/topic": "reliable"}
-                                └──────────┬───────────┘
-                                           │ qos_overrides
-                                           ▼
-                                ┌──────────────────────┐
-                                │ ROS2BagRecorder      │
-                                │ _create_qos_override │
-                                │  _file()             │
-                                │                      │
-                                │ → tmp/qos_override_  │
-                                │   XXXX.yaml          │
-                                └──────────┬───────────┘
-                                           │ --qos-profile-overrides-path
-                                           ▼
-                                ┌──────────────────────┐
-                                │ ros2 bag record      │
-                                │ (subprocess)         │
-                                │                      │
-                                │ Records with         │
-                                │ QoS: RELIABLE        │
-                                └──────────────────────┘
-```
+In ROS 2, messages are not delivered when publisher and subscriber QoS do not match. The ROS 2 recorder reads each publisher's QoS from DDS discovery (`get_publishers_info_by_topic()`). It uses it for its own subscriptions and passes it to `ros2 bag record` with `--qos-profile-overrides-path`, so recordings use the correct QoS without manual configuration.
 
 When QoS information cannot be obtained, falls back to no override (the default behavior of `ros2 bag record`).
 
@@ -458,30 +433,19 @@ When QoS information cannot be obtained, falls back to no override (the default 
 ```
 1. User clicks the record button
    └─ POST /api/recording/start { topics: [...] }
+       └─ Backend → recorder: POST /recordings { id, topics }
 
-2. QoS auto-matching (before recording starts)
-   ├─ TopicMonitor has already obtained each topic's publisher QoS
-   ├─ recording/router.py collects the QoS info from TopicMonitor
-   └─ Generates qos_overrides.yaml in tmp/
+2. Recording in progress (minutes to tens of minutes)
+   ├─ The recorder writes to the MCAP file
+   ├─ The recorder reports message arrivals (every 0.5 seconds)
+   └─ The backend computes real-time quality and broadcasts it via SSE (every second)
 
-3. ROS2BagRecorder launches the subprocess
-   └─ ros2 bag record -s mcap --qos-profile-overrides-path qos.yaml -o ... {topics...}
-
-4. Recording in progress (minutes to tens of minutes)
-   ├─ The subprocess writes to the MCAP file
-   ├─ TopicMonitor computes real-time quality
-   └─ Broadcasts to the frontend via SSE (every second)
-
-5. User clicks the stop button
+3. User clicks the stop button
    └─ POST /api/recording/stop
-       ├─ SIGINT → graceful shutdown
-       ├─ Automatically deletes qos_overrides.yaml
-       └─ Starts a background task:
-           ├─ Wait 2 seconds (let MCAP writes complete)
-           ├─ Run analyze_and_save() for quality analysis
-           └─ Save quality_report.json
+       ├─ Backend → recorder: POST /recordings/stop (returns once the files are closed)
+       └─ Enqueues quality analysis and validation
 
-6. The new recording appears in the file list
+4. The new recording appears in the file list
    └─ Quality report can be viewed
 ```
 
@@ -490,20 +454,19 @@ When QoS information cannot be obtained, falls back to no override (the default 
 Selecting a topic in Topic Details and pressing the Live button shows real-time data content. Usable while recording is in progress as well.
 
 ```
-Image topics (CompressedImage):
-  Browser <img> ← MJPEG (multipart/x-mixed-replace, normally 2fps / 30fps in Live)
-                ← GET /api/topics/image/stream?topic=...
-                ← TopicMonitor._live_raw_image (swaps the latest-frame reference)
-                ← on_message: bytes(msg.data)
-
-Sensor topics (JointState, etc.):
-  Browser ← SSE (30fps) ← GET /api/topics/live/stream?topic=...
-                        ← TopicMonitor._live_positions (swaps the array)
-                        ← on_message: list(msg.position)
+Browser <img> ← MJPEG ← GET /api/topics/image/stream?topic=...  ┐
+Browser       ← SSE   ← GET /api/topics/live/stream?topic=...   ┴─ backend ← GET /message?topic=... ← recorder
 ```
+
+The backend repeatedly asks the recorder for the topic's next message (`features/topics/live.py`), so nothing is transferred unless somebody looks at it.
 
 | Item | Image | Sensor |
 |---|---|---|
+| Delivery | MJPEG stream | SSE stream |
+| Frame rate | normally 2fps / up to 30fps in Live | up to 30fps |
+| Max duration | 1 minute (auto-stop) | 1 minute (auto-stop) |
+
+---|---|---|
 | Delivery | MJPEG stream | SSE stream |
 | Frame rate | normally 2fps / 30fps in Live | 30fps |
 | Extra work in on_message | `bytes(msg.data)` reference swap | `list(msg.position)` swap |
@@ -517,40 +480,26 @@ Sensor topics (JointState, etc.):
 ### Development environment (`docker-compose.yml`)
 
 ```
-┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
-│   simulator     │     │    backend      │     │   frontend      │
-│ (ROS2 Humble)   │◄───►│ (ROS2 + FastAPI)│◄───►│  (Vite dev)     │
-│ Robot           │ DDS │ :8000           │ HTTP│  :5173          │
-│ Dummy data feed │     │ Hot reload      │     │  Hot reload     │
-│ [profile: sim]  │     │                 │     │                 │
-└─────────────────┘     └─────────────────┘     └─────────────────┘
+simulator ──DDS── recorder ──HTTP── backend ──HTTP── frontend
+[profile: sim]    :8001             :8000            :5173 (Vite dev)
+                  (not published)   hot reload       hot reload
 ```
 
-- `make up` starts three containers (with the simulator)
+- `make up` starts four containers (with the simulator)
 - Source code is volume-mounted for hot reloading
 - Recording data is mounted at `./output`
 
 ### Production environment (`docker-compose.prod.yml`)
 
 ```
-┌──────────────────────────────────────────────────────────┐
-│                        Linux host                        │
-│                                                          │
-│  ┌────────────────────┐        ┌──────────────────────┐  │
-│  │      backend       │  HTTP  │       frontend       │  │
-│  │ network_mode: host │◄──────►│      (Vite dev)      │  │
-│  │ :8000              │        │        :5173         │  │
-│  └─────────┬──────────┘        │ backend:host-gateway │  │
-│            │ DDS               └──────────────────────┘  │
-│  ┌─────────▼──────────────────────────────────────────┐  │
-│  │                     Real Robot                     │  │
-│  └────────────────────────────────────────────────────┘  │
-└──────────────────────────────────────────────────────────┘
+Real robot ──DDS── recorder ──HTTP── backend ──HTTP── frontend
+                   127.0.0.1:8001    :8000            :5173 (Vite dev)
+                   network_mode: host (both)          bridge network
 ```
 
-- `network_mode: host` on the backend allows ROS2 DDS discovery to talk to the real robot
+- `network_mode: host` on the recorder allows ROS2 DDS discovery to talk to the real robot. The backend joins the host network as well, because the recorder accepts connections from the same machine only
 - The frontend is served by the same Vite dev server as development (`pnpm run dev` on :5173). There is no separate production build or static file server
-- Only the backend joins the host network, so the frontend container reaches it through the `backend:host-gateway` entry declared in `extra_hosts`
+- The frontend container is not on the host network, so it reaches the backend through the `backend:host-gateway` entry declared in `extra_hosts`
 
 ---
 
@@ -561,8 +510,8 @@ Recording data is saved in the following structure. The folder name is `{task}_{
 ```
 output/
 ├── {task}_{timestamp}/                    # e.g. pick_place_20260308_150000
-│   ├── *_0.mcap                           # MCAP file generated by ros2 bag record
-│   ├── metadata.yaml                      # Metadata generated by ros2 bag record (used by `ros2 bag info`)
+│   ├── *_0.mcap                           # MCAP file written by the recorder
+│   ├── metadata.yaml                      # Summary written by the recorder (used by `ros2 bag info`)
 │   ├── recording_meta.json                # Task name, tags, and pre-registered metadata
 │   ├── quality_report.json                # Quality analysis result (cache)
 │   ├── validation_result.json             # Validation result (cache)

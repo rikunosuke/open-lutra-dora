@@ -3,7 +3,14 @@
 import pytest
 from fastapi import HTTPException
 
-from app.dependencies.services import get_monitor, get_recorder, set_monitor, set_recorder
+from app.dependencies.services import (
+    get_monitor,
+    get_recorder,
+    get_recorder_client,
+    set_monitor,
+    set_recorder,
+    set_recorder_client,
+)
 
 
 class TestGetRecorder:
@@ -63,3 +70,17 @@ class TestGetMonitor:
             assert get_monitor() is sentinel
         finally:
             svc._monitor = original
+
+
+class TestGetRecorderClient:
+    """Tests for get_recorder_client()."""
+
+    def test_raises_until_set(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr("app.dependencies.services._recorder_client", None)
+        with pytest.raises(HTTPException) as exc_info:
+            get_recorder_client()
+        assert exc_info.value.status_code == 503
+
+        sentinel = object()
+        set_recorder_client(sentinel)  # type: ignore[arg-type]
+        assert get_recorder_client() is sentinel

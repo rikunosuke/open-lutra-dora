@@ -30,18 +30,14 @@
 OpenLUTRA records ROS2 topics from ROS2-compatible robots and persists them as MCAP files, with a web UI for starting/stopping recordings, monitoring live topic quality, and reviewing recorded data. It targets robot teaching and teleoperation workflows where reliable, observable data collection matters.
 
 ```
-Robot  ──ROS2 Topics──▶  FastAPI
-  /sim/slave_arm_left (100Hz)     ├── subprocess: ros2 bag record → MCAP
-  /sim/master_arm_left (100Hz)    ├── rclpy: frequency monitor + gap detection
-  /*_depth_cam/.../compressed     └── SSE: real-time stream → Web UI
+Robot ──ROS2 topics──▶ Recorder ──HTTP + SSE──▶ Backend (FastAPI) ──▶ Web UI
+                          └──────── MCAP files ─────▶┘
 ```
-
-A hybrid architecture is used:
 
 | Function | Technology | Reason |
 |---|---|---|
 | Recording | `subprocess` (`ros2 bag record`) | Memory isolation; safe for long sessions |
-| Monitoring | `rclpy` (lightweight) | Real-time alerts; keeps only the latest message per topic |
+| Observation | `rclpy` (lightweight) | Real-time alerts without keeping message contents |
 | Quality analysis | `mcap` Python library | Accurate post-hoc metrics |
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details.
@@ -65,7 +61,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details.
 
 ```bash
 make setup   # one-time: install dependencies + copy .env
-make up      # start dev environment (simulator + backend + frontend)
+make up      # start dev environment (simulator + recorder + backend + frontend)
 ```
 
 | Service     | URL                              |
@@ -133,7 +129,8 @@ When the recording config sets `collection_stats.enabled: true` (off by default)
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Development guide (dev environments, testing, lint) |
 | [backend/README.md](backend/README.md) | Backend container layout (what a restart picks up, what needs a rebuild) |
 | [frontend/README.md](frontend/README.md) | Frontend container layout (what a restart picks up, what needs a rebuild) |
-| [docs/domain/](docs/domain/index.md) | Domain notes (DDS gaps, quality analysis, validators, metadata, collection summary, upload, LeRobot export, SSE) |
+| [docs/domain/](docs/domain/index.md) | Domain notes (DDS gaps, quality analysis, validators, metadata, collection summary, upload, LeRobot export, dora, SSE, recorder API) |
+| [ros2-recorder/](ros2-recorder/README.md) | The service that records and observes ROS 2 topics |
 | [dora-recorder/](dora-recorder/README.md) | Command-line recorder for [dora](https://dora-rs.ai/) dataflows (experimental, not yet available from the web UI) |
 | [examples/](examples/) | Reference snippets (e.g. plugging in custom ROS2 message types, deploying with AWS IoT Greengrass) |
 

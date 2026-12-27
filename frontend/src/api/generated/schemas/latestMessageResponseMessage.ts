@@ -7,6 +7,6 @@
  */
 
 /**
- * ROS-message-type-dependent dict; null when no message has been received yet
+ * Message-type-dependent dict; null when no message has arrived
  */
 export type LatestMessageResponseMessage = { [key: string]: unknown } | null;

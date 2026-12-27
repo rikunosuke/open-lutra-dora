@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  UDP-only Fast DDS profile for the backend container, released as an artifact of the
+  UDP-only Fast DDS profile for the recorder container, released as an artifact of the
   OpenLUTRA component and mounted by compose.yml (FASTRTPS_DEFAULT_PROFILES_FILE).
 
   With network_mode: host, publishers on the same host (e.g. Isaac Sim run natively)

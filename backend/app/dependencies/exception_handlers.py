@@ -5,7 +5,12 @@ import logging
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
-from app.features.recording import AlreadyRecordingError, NotRecordingError, RecorderError
+from app.infra.recorder import (
+    AlreadyRecordingError,
+    NotRecordingError,
+    RecorderError,
+    RecorderUnavailableError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -18,6 +23,10 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(NotRecordingError)
     async def _not_recording(_request: Request, exc: NotRecordingError) -> JSONResponse:
         return JSONResponse(status_code=status.HTTP_409_CONFLICT, content={"detail": str(exc)})
+
+    @app.exception_handler(RecorderUnavailableError)
+    async def _recorder_unavailable(_request: Request, exc: RecorderUnavailableError) -> JSONResponse:
+        return JSONResponse(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, content={"detail": str(exc)})
 
     @app.exception_handler(RecorderError)
     async def _recorder_error(_request: Request, exc: RecorderError) -> JSONResponse:

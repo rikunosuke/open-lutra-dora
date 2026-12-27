@@ -3,7 +3,7 @@
 import { AlertTriangle, Bot, ChevronDown, ClipboardCopy, Volume2, VolumeX } from "lucide-react";
 import { useState } from "react";
 import { RecordingMetadataPanel, TaskNameInlineEditor } from "@/features/settings";
-import { useConfig, useIsRecording } from "@/hooks/use-api";
+import { useConfig, useIsRecorderUnavailable, useIsRecording } from "@/hooks/use-api";
 import { useTopicStats } from "@/hooks/use-topics-stream";
 import { isDevMode } from "@/lib/dev-mode";
 import { RecordButton } from "./record-button";
@@ -15,6 +15,7 @@ const MAX_LISTED_MISSING_TOPICS = 3;
 export function RecordingControl() {
   const { data: config } = useConfig();
   const isRecording = useIsRecording();
+  const isRecorderUnavailable = useIsRecorderUnavailable();
   const topicStats = useTopicStats();
 
   const isCountingDown = useRecordingStore((s) => s.countdownSec !== null);
@@ -121,9 +122,17 @@ export function RecordingControl() {
           </button>
         )}
 
+        {/* The status shown here is only the last known one, so a recording may be running or have ended. */}
+        {isRecorderUnavailable && (
+          <span className="flex items-center gap-1.5 text-[13px] text-red-400" role="alert">
+            <AlertTriangle size={13} />
+            <span>Recorder not responding: recording status unknown</span>
+          </span>
+        )}
+
         {/* Warn when YAML default topics have not yet been received via SSE.
             Hidden during recording / countdown so the bar stays focused on the active session. */}
-        {!buttonActive && missingDefaults.length > 0 && (
+        {!isRecorderUnavailable && !buttonActive && missingDefaults.length > 0 && (
           <span
             className="flex items-center gap-1.5 text-[13px] text-amber-400"
             role="status"

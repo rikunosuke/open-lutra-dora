@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   useConfig,
+  useIsRecorderUnavailable,
   useIsRecording,
   useMemory,
   useRecordingStatus,
@@ -68,6 +69,38 @@ describe("useRecordingStatus", () => {
     await waitFor(() => expect(result.current.data).toBeDefined());
     expect(result.current.data?.is_recording).toBe(true);
     expect(result.current.data?.elapsed_sec).toBe(42.5);
+  });
+});
+
+describe("useIsRecorderUnavailable", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("keeps the last known status while the recorder does not answer", async () => {
+    const { wrapper, queryClient } = createWrapper();
+    queryClient.setQueryData(QUERY_KEYS.recordingStatus, {
+      data: { is_recording: true, elapsed_sec: 0 },
+      status: 200,
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ detail: "no answer" }), {
+            status: 503,
+          }),
+      ),
+    );
+
+    const { result } = renderHook(
+      () => ({
+        isUnavailable: useIsRecorderUnavailable(),
+        isRecording: useIsRecording(),
+      }),
+      { wrapper },
+    );
+
+    await waitFor(() => expect(result.current.isUnavailable).toBe(true));
+    expect(result.current.isRecording).toBe(true);
   });
 });
 

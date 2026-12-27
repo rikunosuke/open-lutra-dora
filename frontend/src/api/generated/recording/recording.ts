@@ -94,10 +94,15 @@ export type startRecordingResponse500 = {
   status: 500
 }
 
+export type startRecordingResponse503 = {
+  data: void
+  status: 503
+}
+
 export type startRecordingResponseSuccess = (startRecordingResponse200) & {
   headers: Headers;
 };
-export type startRecordingResponseError = (startRecordingResponse409 | startRecordingResponse422 | startRecordingResponse500) & {
+export type startRecordingResponseError = (startRecordingResponse409 | startRecordingResponse422 | startRecordingResponse500 | startRecordingResponse503) & {
   headers: Headers;
 };
 
@@ -112,7 +117,7 @@ export const getStartRecordingUrl = () => {
 }
 
 /**
- * Start recording ROS2 topics.
+ * Start recording robot topics.
  * @summary Start Recording
  */
 export const startRecording = async (recordingStartRequest?: RecordingStartRequest, options?: Parameters<typeof fetchClient>[1]): Promise<startRecordingResponse> => {
@@ -165,7 +170,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type StartRecordingMutationVariables = {data?: RecordingStartRequest}
 
     /**
- * Start recording ROS2 topics.
+ * Start recording robot topics.
  * @summary Start Recording
  */
 export const useStartRecording = <TError = void | HTTPValidationError,
@@ -188,10 +193,15 @@ export type stopRecordingResponse409 = {
   status: 409
 }
 
+export type stopRecordingResponse503 = {
+  data: void
+  status: 503
+}
+
 export type stopRecordingResponseSuccess = (stopRecordingResponse200) & {
   headers: Headers;
 };
-export type stopRecordingResponseError = (stopRecordingResponse409) & {
+export type stopRecordingResponseError = (stopRecordingResponse409 | stopRecordingResponse503) & {
   headers: Headers;
 };
 
@@ -277,12 +287,19 @@ export const useStopRecording = <TError = void,
   status: 200
 }
 
+export type getRecordingStatusResponse503 = {
+  data: void
+  status: 503
+}
+
 export type getRecordingStatusResponseSuccess = (getRecordingStatusResponse200) & {
   headers: Headers;
 };
-;
+export type getRecordingStatusResponseError = (getRecordingStatusResponse503) & {
+  headers: Headers;
+};
 
-export type getRecordingStatusResponse = (getRecordingStatusResponseSuccess)
+export type getRecordingStatusResponse = (getRecordingStatusResponseSuccess | getRecordingStatusResponseError)
 
 export const getGetRecordingStatusUrl = () => {
 
@@ -315,11 +332,11 @@ export const getGetRecordingStatusQueryKey = () => {
     const queryKey = [
     `/api/recording/status`
     ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getRecordingStatus>>, unknown>;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getRecordingStatus>>, void>;
     }
 
 
-export const getGetRecordingStatusQueryOptions = <TData = Awaited<ReturnType<typeof getRecordingStatus>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRecordingStatus>>, TError, TData>>, request?: SecondParameter<typeof fetchClient>}
+export const getGetRecordingStatusQueryOptions = <TData = Awaited<ReturnType<typeof getRecordingStatus>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRecordingStatus>>, TError, TData>>, request?: SecondParameter<typeof fetchClient>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -338,14 +355,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetRecordingStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getRecordingStatus>>>
-export type GetRecordingStatusQueryError = unknown
+export type GetRecordingStatusQueryError = void
 
 
 /**
  * Return the current recording status.
  * @summary Get Recording Status
  */
-export function useGetRecordingStatus<TData = Awaited<ReturnType<typeof getRecordingStatus>>, TError = unknown>(
+export function useGetRecordingStatus<TData = Awaited<ReturnType<typeof getRecordingStatus>>, TError = void>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRecordingStatus>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getRecordingStatus>>,
@@ -359,7 +376,7 @@ export function useGetRecordingStatus<TData = Awaited<ReturnType<typeof getRecor
  * Return the current recording status.
  * @summary Get Recording Status
  */
-export function useGetRecordingStatus<TData = Awaited<ReturnType<typeof getRecordingStatus>>, TError = unknown>(
+export function useGetRecordingStatus<TData = Awaited<ReturnType<typeof getRecordingStatus>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRecordingStatus>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getRecordingStatus>>,
@@ -373,7 +390,7 @@ export function useGetRecordingStatus<TData = Awaited<ReturnType<typeof getRecor
  * Return the current recording status.
  * @summary Get Recording Status
  */
-export function useGetRecordingStatus<TData = Awaited<ReturnType<typeof getRecordingStatus>>, TError = unknown>(
+export function useGetRecordingStatus<TData = Awaited<ReturnType<typeof getRecordingStatus>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRecordingStatus>>, TError, TData>>, request?: SecondParameter<typeof fetchClient>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRecordingStatus>>, TError> }
@@ -381,7 +398,7 @@ export function useGetRecordingStatus<TData = Awaited<ReturnType<typeof getRecor
  * Return the current recording status.
  * @summary Get Recording Status
  */
-export function useGetRecordingStatus<TData = Awaited<ReturnType<typeof getRecordingStatus>>, TError = unknown>(
+export function useGetRecordingStatus<TData = Awaited<ReturnType<typeof getRecordingStatus>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRecordingStatus>>, TError, TData>>, request?: SecondParameter<typeof fetchClient>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRecordingStatus>>, TError> } {

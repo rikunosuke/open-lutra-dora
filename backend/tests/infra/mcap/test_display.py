@@ -1,10 +1,9 @@
-"""Tests for the ROS2 message conversion utilities.
+"""Tests for the display form of messages."""
 
-Only sanitize_value() is in scope. msg_to_dict() / import_message_class() are excluded
-because they depend on rosidl_runtime_py.
-"""
+from array import array
+from types import SimpleNamespace
 
-from app.infra.ros2.message import sanitize_value
+from app.infra.mcap.display import message_to_dict, sanitize_value
 
 
 class TestSanitizeBytes:
@@ -94,3 +93,24 @@ class TestSanitizeOther:
 
     def test_bool_preserved(self) -> None:
         assert sanitize_value(True) is True
+
+
+class TestMessageToDict:
+    """Whole messages, as decoded by mcap_ros2 (`__slots__`) and from dora (plain attributes)."""
+
+    def test_nested_messages(self) -> None:
+        class Header:
+            __slots__ = ("frame_id", "stamp")
+
+        header = Header()
+        header.frame_id = "base"
+        header.stamp = SimpleNamespace(sec=1, nanosec=2)
+        message = SimpleNamespace(header=header, position=array("d", [1.0, float("nan")]), points=[header], ok=True)
+
+        expected_header = {"frame_id": "base", "stamp": {"sec": 1, "nanosec": 2}}
+        assert message_to_dict(message) == {
+            "header": expected_header,
+            "position": [1.0, "NaN"],
+            "points": [expected_header],
+            "ok": True,
+        }

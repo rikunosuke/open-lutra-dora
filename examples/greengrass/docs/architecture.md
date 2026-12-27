@@ -5,7 +5,7 @@ How OpenLUTRA images get from the build environment to edge PCs via AWS IoT Gree
 ## Overall flow
 
 ```
-[Build environment / CI] ──docker push──▶ ECR (backend, frontend)
+[Build environment / CI] ──docker push──▶ ECR (backend, recorder, frontend)
      │
      └─ create-component-version ─▶ Greengrass component
      │                               ├─ OpenLutra (recipe + compose.yml, fastdds.xml on S3)
@@ -21,7 +21,7 @@ How OpenLUTRA images get from the build environment to edge PCs via AWS IoT Gree
 
 Devices hold no long-lived AWS access keys. They authenticate to IoT Core with a certificate, and exchange it for temporary credentials of an IAM role only when accessing S3 or ECR. Registration (creating the Thing and certificate) is also done on the operator's PC, so devices never touch AWS credentials.
 
-The backend image is built from the repository's root `Dockerfile`. The frontend image is built from `frontend/` with `docker/frontend.Dockerfile` (build context: the repository root, filtered by `docker/frontend.Dockerfile.dockerignore`).
+The backend image is built from the repository's root `Dockerfile`, and the recorder image from `ros2-recorder/`. The frontend image is built from `frontend/` with `docker/frontend.Dockerfile` (build context: the repository root, filtered by `docker/frontend.Dockerfile.dockerignore`).
 
 ## What is managed where
 
@@ -37,9 +37,9 @@ The backend image is built from the repository's root `Dockerfile`. The frontend
 
 ### ECR repositories — `ecr.tf`
 
-One repository per image (`open-lutra-backend`, `open-lutra-frontend`).
+One repository per image (`open-lutra-backend`, `open-lutra-ros2-recorder`, `open-lutra-frontend`).
 
-- **Tags cannot be overwritten (IMMUTABLE).** Pushing an existing tag fails. The backend and frontend get the same `IMAGE_TAG` (`git describe --tags` of the last commit that changed what goes into the images; see the [README](../README.md#release)), and the recipe points to both images by this tag. This guarantees that a released component version always points to the same backend / frontend pair.
+- **Tags cannot be overwritten (IMMUTABLE).** Pushing an existing tag fails. All images get the same `IMAGE_TAG` (`git describe --tags` of the last commit that changed what goes into the images; see the [README](../README.md#release)), and the recipe points to them by this tag. This guarantees that a released component version always points to the same set of images.
 - **Scan on push.** Every pushed image gets a basic vulnerability scan.
 
 ### Artifact bucket — `s3.tf`
@@ -99,9 +99,9 @@ Put each device in only one of the groups that deploy OpenLutra. If several grou
 
 Runs `docker compose up` in the foreground. The nucleus watches this process and restarts it if it dies.
 
-The recording config is sent with its contents in the deployment's component configuration (the file name in `RecordingConfigFile`, the YAML in `RecordingConfig`). This is the only recording config a device uses: it is not bundled with the release, and there is no mechanism to override it with a file on the device (to prevent running with a config not visible in Fleet Console). At startup, the contents are written under the same name to the component's work directory, and compose mounts it into the backend. If no contents were sent, the component fails instead of silently starting OpenLUTRA with defaults. Even a deployment that changes only the config changes the startup environment variables, so the component restarts and reads the new config. `deploy.sh` resets these two and then merges every time, so no config from a previous deployment remains.
+The recording config is sent with its contents in the deployment's component configuration (the file name in `RecordingConfigFile`, the YAML in `RecordingConfig`). This is the only recording config a device uses: it is not bundled with the release, and there is no mechanism to override it with a file on the device (to prevent running with a config not visible in Fleet Console). At startup, the contents are written under the same name to the component's work directory, and compose mounts it into the backend and the recorder. If no contents were sent, the component fails instead of silently starting OpenLUTRA with defaults. Even a deployment that changes only the config changes the startup environment variables, so the component restarts and reads the new config. `deploy.sh` resets these two and then merges every time, so no config from a previous deployment remains.
 
-The Fast DDS profile XML (`greengrass/fastdds.xml`) is bundled as a component artifact like `compose.yml`, mounted at `/app/fastdds.xml` in the backend, and loaded via `FASTRTPS_DEFAULT_PROFILES_FILE`. It applies to both monitoring (rclpy) and recording (`ros2 bag record`). It currently disables Shared Memory and uses UDP only (with Isaac Sim and the like on the same PC, the container's `/dev/shm` is separate, so data does not arrive over Shared Memory; see [dds_gap.md](../../../docs/domain/dds_gap.md#notes-on-shared-memory-transport)). It does not change often; to change it, release a new `COMPONENT_VERSION`. If the XML is broken, Fast DDS logs `XMLPARSER Error` and runs with the default settings.
+The Fast DDS profile XML (`greengrass/fastdds.xml`) is bundled as a component artifact like `compose.yml`, mounted at `/app/fastdds.xml` in the recorder, and loaded via `FASTRTPS_DEFAULT_PROFILES_FILE`. It applies to both monitoring (rclpy) and recording (`ros2 bag record`). It currently disables Shared Memory and uses UDP only (with Isaac Sim and the like on the same PC, the container's `/dev/shm` is separate, so data does not arrive over Shared Memory; see [dds_gap.md](../../../docs/domain/dds_gap.md#notes-on-shared-memory-transport)). It does not change often; to change it, release a new `COMPONENT_VERSION`. If the XML is broken, Fast DDS logs `XMLPARSER Error` and runs with the default settings.
 
 ### Status
 

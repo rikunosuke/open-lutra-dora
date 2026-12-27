@@ -30,4 +30,5 @@ This repository's scope covers **MCAP recording, quality verification, and shipp
 | [Upload to a destination](upload.md) | Lifecycle, the destination abstraction, key-template syntax, and failure modes |
 | [LeRobot export](lerobot_export.md) | MCAP → LeRobot v3.0 dataset conversion: mapping config, validation, output layout |
 | [dora recordings](dora.md) | How recordings of dora robots are read: the `dora:` config section, message shapes, limitations |
+| [Recorder API](recorder_api.md) | Contract between the backend and the services that record ROS 2 and dora robots |
 | [SSE stream](sse.md) | Spec for real-time data delivery (event list, connection example) |

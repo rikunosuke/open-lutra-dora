@@ -35,7 +35,7 @@ fi
 if command -v docker >/dev/null; then
   docker compose -p open-lutra down --remove-orphans || true
   if $remove_images; then
-    images=$(docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '/open-lutra-(backend|frontend):' || true)
+    images=$(docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '/open-lutra-(backend|ros2-recorder|frontend):' || true)
     # shellcheck disable=SC2086 # one argument per image
     [ -z "$images" ] || docker rmi $images
   fi

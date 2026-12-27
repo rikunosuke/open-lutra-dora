@@ -11,8 +11,8 @@ import pty
 import subprocess
 from pathlib import Path
 
-from app.infra.ros2.distro import current_distro
-from app.infra.ros2.record_process import RecordProcess
+from recorder.distro import current_distro
+from recorder.record_process import RecordProcess
 
 logger = logging.getLogger(__name__)
 

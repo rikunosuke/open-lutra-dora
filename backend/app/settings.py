@@ -200,6 +200,9 @@ class Settings(BaseSettings):
     # Recording settings (required; must be set in .env)
     output_dir: Path
 
+    # Recorder service (ros2-recorder). Compose sets it.
+    recorder_url: str = "http://127.0.0.1:8001"
+
     # Topic monitor settings
     gap_threshold_sec: Annotated[float, Field(gt=0)] = 3.0
     max_log_entries: Annotated[int, Field(ge=1)] = 500
@@ -296,6 +299,11 @@ class Settings(BaseSettings):
     @property
     def stamp_quality(self) -> bool:
         return self.recording.stamp_quality
+
+    def resolve_stamp(self, topic_name: str) -> str:
+        """Name of the message field or parameter that holds the sensor time of a topic."""
+        dora_topic = self.recording.dora.topics.get(topic_name)
+        return (dora_topic.stamp if dora_topic else None) or "header.stamp"
 
     @property
     def metadata_fields(self) -> list[MetadataField]:

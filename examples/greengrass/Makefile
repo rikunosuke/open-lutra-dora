@@ -1,4 +1,4 @@
-.PHONY: build build-backend build-frontend push release deploy status console provision image-tag lint
+.PHONY: build build-backend build-recorder build-frontend push release deploy status console provision image-tag lint
 
 # One key of .env. Keys are read one by one: including the whole .env would let its other keys
 # (THING_GROUP, ...) override what the caller passes in the environment, such as the group the console
@@ -6,9 +6,9 @@
 dotenv = $(patsubst "%",%,$(shell sed -n 's/^$(1)=//p' .env 2>/dev/null | tail -n 1))
 
 REGISTRY ?= local
-# One tag for both images, derived from the last commit that changed what goes into them, so a commit
+# One tag for all images, derived from the last commit that changed what goes into them, so a commit
 # that touches only the rest of this example needs no new push. Paths are relative to the repository root.
-IMAGE_SOURCES = Dockerfile .dockerignore .env.example backend config frontend examples/greengrass/docker
+IMAGE_SOURCES = Dockerfile .dockerignore .env.example backend ros2-recorder config frontend examples/greengrass/docker
 IMAGE_COMMIT = $(shell git -C ../.. log -1 --format=%H -- $(IMAGE_SOURCES))
 IMAGE_TAG ?= $(shell git -C ../.. describe --tags --always $(IMAGE_COMMIT))
 PLATFORM ?= linux/amd64
@@ -37,10 +37,13 @@ AWS_VAULT_EXEC = $(if $(AWS_VAULT_PROFILE),$(if $(AWS_VAULT),,aws-vault exec $(1
 GREENGRASS_ENV = COMPONENT_NAME=$(COMPONENT_NAME) STATUS_COMPONENT_NAME=$(STATUS_COMPONENT_NAME) COMPONENT_PUBLISHER=$(COMPONENT_PUBLISHER) \
 	LOG_MANAGER_VERSION=$(LOG_MANAGER_VERSION) COMPONENT_VERSION=$(COMPONENT_VERSION) IMAGE_TAG=$(IMAGE_TAG) PLATFORM=$(PLATFORM)
 
-build: build-backend build-frontend
+build: build-backend build-recorder build-frontend
 
 build-backend:
 	docker build --platform $(PLATFORM) -t $(REGISTRY)/open-lutra-backend:$(IMAGE_TAG) ../..
+
+build-recorder:
+	docker build --platform $(PLATFORM) -t $(REGISTRY)/open-lutra-ros2-recorder:$(IMAGE_TAG) ../../ros2-recorder
 
 build-frontend:
 	docker build --platform $(PLATFORM) -f docker/frontend.Dockerfile -t $(REGISTRY)/open-lutra-frontend:$(IMAGE_TAG) ../..
@@ -49,6 +52,7 @@ push: REGISTRY = $(shell scripts/infra-output.sh ECR_REGISTRY registry)
 push: build
 	$(call AWS_VAULT_EXEC) aws ecr get-login-password | docker login --username AWS --password-stdin $(REGISTRY)
 	docker push $(REGISTRY)/open-lutra-backend:$(IMAGE_TAG)
+	docker push $(REGISTRY)/open-lutra-ros2-recorder:$(IMAGE_TAG)
 	docker push $(REGISTRY)/open-lutra-frontend:$(IMAGE_TAG)
 
 release:

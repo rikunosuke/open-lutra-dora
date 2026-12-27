@@ -122,7 +122,7 @@ function LatestMessage({ topicName }: { topicName: string }) {
 function LatestMessageBody({ topicName }: { topicName: string }) {
   const { data: message, isPending } = useTopicMessage(topicName);
   // isPending: before the HTTP request is issued / during the initial fetch
-  // message === null: backend reported "not yet received" (waiting for the next message)
+  // message === null: no message arrived in time
   if (isPending) return <p className="text-xs text-muted-foreground">Loading...</p>;
   if (message == null) return <p className="text-xs text-muted-foreground">Waiting for the next message...</p>;
   return (

@@ -241,13 +241,10 @@ export const getGetTopicMessageUrl = (params: GetTopicMessageParams,) => {
 }
 
 /**
- * Return the latest message data for the given topic.
+ * Return the next message of the given topic.
  *
- * On-demand capture mode: the first request only raises a flag and returns
- * null; the next received message populates ``latest_message``. Clients
- * re-fetch via ``refetchInterval`` to pick up the actual data. The contents
- * of ``message`` depend on the ROS message type (``msg_type``) and the
- * structure varies dynamically.
+ * ``message`` is null when none arrives within about a second. Its structure
+ * depends on the message type (``msg_type``).
  * @summary Get Latest Message
  */
 export const getTopicMessage = async (params: GetTopicMessageParams, options?: Parameters<typeof fetchClient>[1]): Promise<getTopicMessageResponse> => {
@@ -296,13 +293,10 @@ export type GetTopicMessageQueryError = HTTPValidationError
 
 
 /**
- * Return the latest message data for the given topic.
+ * Return the next message of the given topic.
  *
- * On-demand capture mode: the first request only raises a flag and returns
- * null; the next received message populates ``latest_message``. Clients
- * re-fetch via ``refetchInterval`` to pick up the actual data. The contents
- * of ``message`` depend on the ROS message type (``msg_type``) and the
- * structure varies dynamically.
+ * ``message`` is null when none arrives within about a second. Its structure
+ * depends on the message type (``msg_type``).
  * @summary Get Latest Message
  */
 export function useGetTopicMessage<TData = Awaited<ReturnType<typeof getTopicMessage>>, TError = HTTPValidationError>(
@@ -316,13 +310,10 @@ export function useGetTopicMessage<TData = Awaited<ReturnType<typeof getTopicMes
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTopicMessage>>, TError> }
 /**
- * Return the latest message data for the given topic.
+ * Return the next message of the given topic.
  *
- * On-demand capture mode: the first request only raises a flag and returns
- * null; the next received message populates ``latest_message``. Clients
- * re-fetch via ``refetchInterval`` to pick up the actual data. The contents
- * of ``message`` depend on the ROS message type (``msg_type``) and the
- * structure varies dynamically.
+ * ``message`` is null when none arrives within about a second. Its structure
+ * depends on the message type (``msg_type``).
  * @summary Get Latest Message
  */
 export function useGetTopicMessage<TData = Awaited<ReturnType<typeof getTopicMessage>>, TError = HTTPValidationError>(
@@ -336,13 +327,10 @@ export function useGetTopicMessage<TData = Awaited<ReturnType<typeof getTopicMes
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTopicMessage>>, TError> }
 /**
- * Return the latest message data for the given topic.
+ * Return the next message of the given topic.
  *
- * On-demand capture mode: the first request only raises a flag and returns
- * null; the next received message populates ``latest_message``. Clients
- * re-fetch via ``refetchInterval`` to pick up the actual data. The contents
- * of ``message`` depend on the ROS message type (``msg_type``) and the
- * structure varies dynamically.
+ * ``message`` is null when none arrives within about a second. Its structure
+ * depends on the message type (``msg_type``).
  * @summary Get Latest Message
  */
 export function useGetTopicMessage<TData = Awaited<ReturnType<typeof getTopicMessage>>, TError = HTTPValidationError>(
@@ -350,13 +338,10 @@ export function useGetTopicMessage<TData = Awaited<ReturnType<typeof getTopicMes
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTopicMessage>>, TError> }
 /**
- * Return the latest message data for the given topic.
+ * Return the next message of the given topic.
  *
- * On-demand capture mode: the first request only raises a flag and returns
- * null; the next received message populates ``latest_message``. Clients
- * re-fetch via ``refetchInterval`` to pick up the actual data. The contents
- * of ``message`` depend on the ROS message type (``msg_type``) and the
- * structure varies dynamically.
+ * ``message`` is null when none arrives within about a second. Its structure
+ * depends on the message type (``msg_type``).
  * @summary Get Latest Message
  */
 export function useGetTopicMessage<TData = Awaited<ReturnType<typeof getTopicMessage>>, TError = HTTPValidationError>(

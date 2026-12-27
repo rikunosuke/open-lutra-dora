@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.infra.ros2.distro import HUMBLE, JAZZY, RosDistro, current_distro
+from recorder.distro import HUMBLE, JAZZY, RosDistro, current_distro
 
 
 class TestTopicArgs:

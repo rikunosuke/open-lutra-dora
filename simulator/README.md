@@ -78,6 +78,25 @@ SIM_MODE=camera_empty SIM_EMPTY_FRAME_RATE=0.5 make restart-sim
 SIM_MODE=burst SIM_BURST_INTERVAL_SEC=5 SIM_BURST_GAP_SEC=1.0 SIM_BURST_COUNT=30 make restart-sim
 ```
 
+## dora simulator
+
+`make up-dora` runs a [dora](../docs/domain/dora.md) dataflow instead of the ROS 2 node. It replays the same sample data; fault simulation is not available.
+
+| Topic | Data | Frequency |
+|---|---|---|
+| `slave_arm/state` / `master_arm/state` | Joint positions (array) | 100Hz |
+| `slave_arm/gripper` / `master_arm/hand` | Single value | 100Hz |
+| `slave_arm/pose` | Struct (`x`, `y`, `z`) | 100Hz |
+| `chest_cam/image` / `head_cam/image` / `left_arm_cam/image` | JPEG | 30Hz |
+
+To restart the robot, for example during a recording, end its dataflow; it is started again on its own:
+
+```bash
+docker exec dora-robot-simulator dora stop --name robot
+```
+
+Do not restart the container itself, because the recorder shares its network.
+
 ## File layout
 
 | File | Responsibility |
@@ -85,6 +104,7 @@ SIM_MODE=burst SIM_BURST_INTERVAL_SEC=5 SIM_BURST_GAP_SEC=1.0 SIM_BURST_COUNT=30
 | `robot_simulator.py` | ROS2 node itself (Publisher + Timer) |
 | `config.py` | Reads environment variables and defines defaults |
 | `fault_modes.py` | Fault-injection logic (ROS2-independent) |
+| `dora/` | dora dataflow, its nodes, and the image |
 | `frames/<cam>/` | Per-camera sample JPEGs for `chest`, `head`, and `left_arm` (extracted from a real MCAP recording at 30Hz, re-compressed with Pillow). Recorded in-house at FastLabel and bundled here under the project license. |
 | `joint_replay.json` | Left-arm trajectory: slave joint positions (radians), gripper scalar, end-effector Cartesian pose, master joint positions (encoder counts), hand scalar. 500 samples at 100Hz (5 s). |
 

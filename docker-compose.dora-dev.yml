@@ -1,0 +1,35 @@
+# dora development override - replaces the ROS 2 simulator with a simulated dora robot
+#
+# Used by `make up-dora`. Goes on top of docker-compose.dora.yml.
+#
+# Without make:
+#   docker compose -f docker-compose.yml -f docker-compose.dora.yml -f docker-compose.dora-dev.yml --profile sim up -d
+
+services:
+  simulator:
+    build: !override
+      context: ./simulator
+      dockerfile: dora/Dockerfile
+    image: open-lutra-dora-simulator:latest
+    container_name: dora-robot-simulator
+    environment: !override
+      DORA_ZENOH_CONFIG_OVERLAY: /robot/zenoh-overlay.json5
+    volumes: !override
+      - ./dora-recorder/robot:/robot:ro
+    # The nodes and the recorder exchange large messages in /dev/shm.
+    ipc: shareable
+    shm_size: 512m
+    init: true
+
+  # dora nodes only find each other within one machine, so the recorder shares
+  # the simulator's network and shared memory instead of having its own.
+  recorder:
+    network_mode: service:simulator
+    ipc: service:simulator
+    environment:
+      DORA_DATAFLOW: robot
+
+  backend:
+    environment:
+      RECORDER_URL: http://simulator:8001
+      RECORDING_CONFIG: config/dora_simulator.yaml

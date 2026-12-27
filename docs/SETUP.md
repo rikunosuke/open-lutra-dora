@@ -137,6 +137,7 @@ Recording-specific configuration is managed in YAML files under the `config/` di
 
 | Preset | File | Use Case |
 |---|---|---|
+| dora simulator | `config/dora_simulator.yaml` | Used by [`make up-dora`](domain/dora.md#try-it-with-the-simulator); template for dora robots |
 | Simulator (default) | `config/simulator.yaml` | 3 cameras (30Hz) + 5 joint/scalar topics (100Hz); also serves as a template for physical-robot recording configs |
 
 #### YAML Configuration Items

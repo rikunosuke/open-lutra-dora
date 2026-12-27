@@ -25,6 +25,7 @@ open-lutra/
 ├── docker-compose.yml          # Development environment
 ├── docker-compose.prod.yml     # Production overrides
 ├── docker-compose.dora.yml     # Uses the dora recorder (RECORDER=dora)
+├── docker-compose.dora-dev.yml # Adds the simulated dora robot (make up-dora)
 ├── Dockerfile                  # Backend image
 ├── Makefile                    # Command collection
 └── .env                        # Environment variables (gitignored)

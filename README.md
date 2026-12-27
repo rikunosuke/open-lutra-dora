@@ -86,6 +86,7 @@ See [docs/SETUP.md](docs/SETUP.md) for prerequisites, environment variables, and
 | Command          | Description                              |
 |------------------|------------------------------------------|
 | `make up`        | Start dev environment (with simulator)   |
+| `make up-dora`   | Same with a simulated dora robot          |
 | `make down`      | Stop                                     |
 | `make build`     | Build Docker images                      |
 | `make prod-up`   | Production start (host network)          |

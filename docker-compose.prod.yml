@@ -7,13 +7,20 @@
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 
 services:
+  recorder:
+    network_mode: host
+    environment:
+      # Its API has no access control, so only this machine may reach it.
+      HOST: 127.0.0.1
+
   backend:
-    # Clear the base file's development command so the entrypoint runs its own:
+    # Clear the base file's development command so the image runs its own:
     # production has no source mount to autoreload from.
-    command: []
+    command: !reset null
     network_mode: host
     environment:
       DEBUG: "false"
+      RECORDER_URL: http://127.0.0.1:8001
 
   frontend:
     # node_modules ships inside the image, so drop the install the base file

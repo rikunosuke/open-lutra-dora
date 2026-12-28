@@ -1,8 +1,7 @@
 """Topic monitoring feature.
 
 Public API:
-    TopicMonitorService: Domain service for topic monitoring (rclpy-independent).
-    TopicSubscriber: Infrastructure layer interface (Protocol).
+    TopicMonitorService: Live statistics from what the recorder reports.
     TopicStats / GapRecord: Internal statistics data.
     TopicInfo / DiscoveredTopic etc.: API response types.
 """
@@ -13,7 +12,7 @@ from app.features.topics.schemas import (
     TopicInfo,
     TopicsResponse,
 )
-from app.features.topics.service import TopicMonitorService, TopicSubscriber
+from app.features.topics.service import TopicMonitorService
 
 __all__ = [
     "DiscoveredTopic",
@@ -21,6 +20,5 @@ __all__ = [
     "TopicInfo",
     "TopicMonitorService",
     "TopicStats",
-    "TopicSubscriber",
     "TopicsResponse",
 ]

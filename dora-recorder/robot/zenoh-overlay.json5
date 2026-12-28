@@ -1,0 +1,14 @@
+// Set DORA_ZENOH_CONFIG_OVERLAY to this file's path before `dora up` / `dora run` on the robot.
+// zenoh's default transmit queue silently discards small messages under load.
+{
+  transport: {
+    link: {
+      tx: {
+        queue: {
+          size: { real_time: 16 },
+          congestion_control: { drop: { wait_before_drop: 1000 } },
+        },
+      },
+    },
+  },
+}

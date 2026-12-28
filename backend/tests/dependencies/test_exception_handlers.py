@@ -3,14 +3,14 @@
 Verifies that each recording exception is mapped to the correct HTTP status code.
 """
 
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.dependencies import set_recorder
 from app.dependencies.services import get_recorder
-from app.features.recording import AlreadyRecordingError, NotRecordingError, RecorderError
+from app.infra.recorder import AlreadyRecordingError, NotRecordingError, RecorderError
 from app.main import create_app
 
 
@@ -18,8 +18,7 @@ from app.main import create_app
 def client() -> TestClient:
     """Test client for exception tests."""
     app = create_app()
-    recorder = MagicMock()
-    recorder.is_recording = False
+    recorder = AsyncMock()
     set_recorder(recorder)
     return TestClient(app)
 
@@ -64,8 +63,7 @@ class TestCatchAllHandler:
     def raw_client(self) -> TestClient:
         """Client that returns the 500 response instead of re-raising server exceptions."""
         app = create_app()
-        recorder = MagicMock()
-        recorder.is_recording = False
+        recorder = AsyncMock()
         set_recorder(recorder)
         return TestClient(app, raise_server_exceptions=False)
 

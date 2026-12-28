@@ -42,7 +42,7 @@ body:
       label: Affected area
       description: Pick the closest one. If you are unsure, choose "Other / not sure".
       options:
-        - Recording (start / stop, ros2 bag record)
+        - Recording (start / stop, recorder service)
         - Live topic monitoring (Hz, miss rate, SSE)
         - Quality analysis / timeline
         - Recordings browser (list, detail, delete)
@@ -214,7 +214,7 @@ body:
     id: logs
     attributes:
       label: Logs
-      description: "Backend / frontend logs (`make logs` or `make prod-logs`) and the browser console. Paste the relevant portion around the failure, with confidential values redacted."
+      description: "Backend, recorder, and frontend logs (`make logs` or `make prod-logs`) and the browser console. Paste the relevant portion around the failure, with confidential values redacted."
       render: shell
 
   - type: textarea

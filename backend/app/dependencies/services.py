@@ -4,18 +4,18 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
 
-from app.features.recording import ROS2BagRecorder
+from app.features.recording import RecordingService
 from app.features.topics import TopicMonitorService
-from app.infra.ros2 import ROS2Command
+from app.infra.recorder import RecorderClient
 
 # ---------------------------------------------------------------------------
 # Recorder
 # ---------------------------------------------------------------------------
 
-_recorder: ROS2BagRecorder | None = None
+_recorder: RecordingService | None = None
 
 
-def get_recorder() -> ROS2BagRecorder:
+def get_recorder() -> RecordingService:
     """DI dependency that returns the recorder instance."""
     if _recorder is None:
         raise HTTPException(
@@ -25,13 +25,13 @@ def get_recorder() -> ROS2BagRecorder:
     return _recorder
 
 
-def set_recorder(recorder: ROS2BagRecorder) -> None:
+def set_recorder(recorder: RecordingService) -> None:
     """Set the global recorder instance (called at application startup)."""
     global _recorder
     _recorder = recorder
 
 
-RecorderDep = Annotated[ROS2BagRecorder, Depends(get_recorder)]
+RecorderDep = Annotated[RecordingService, Depends(get_recorder)]
 
 # ---------------------------------------------------------------------------
 # TopicMonitorService
@@ -59,26 +59,26 @@ def set_monitor(monitor: TopicMonitorService) -> None:
 MonitorDep = Annotated[TopicMonitorService, Depends(get_monitor)]
 
 # ---------------------------------------------------------------------------
-# ROS2Command
+# RecorderClient
 # ---------------------------------------------------------------------------
 
-_ros2_command: ROS2Command | None = None
+_recorder_client: RecorderClient | None = None
 
 
-def get_ros2_command() -> ROS2Command:  # pragma: no cover
-    """DI dependency that returns the ROS2Command instance."""
-    if _ros2_command is None:
+def get_recorder_client() -> RecorderClient:
+    """DI dependency that returns the connection to the recorder service."""
+    if _recorder_client is None:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="ROS2Command service not initialized",
+            detail="Recorder client not initialized",
         )
-    return _ros2_command
+    return _recorder_client
 
 
-def set_ros2_command(ros2_command: ROS2Command) -> None:  # pragma: no cover
-    """Set the global ROS2Command instance (called at application startup)."""
-    global _ros2_command
-    _ros2_command = ros2_command
+def set_recorder_client(client: RecorderClient) -> None:
+    """Set the global recorder client (called at application startup)."""
+    global _recorder_client
+    _recorder_client = client
 
 
-ROS2CommandDep = Annotated[ROS2Command, Depends(get_ros2_command)]
+RecorderClientDep = Annotated[RecorderClient, Depends(get_recorder_client)]

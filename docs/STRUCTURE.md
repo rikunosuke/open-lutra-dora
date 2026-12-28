@@ -14,6 +14,8 @@ open-lutra/
 │   ├── app/                    # Python package (source)
 │   └── tests/                  # Backend tests (mirrors backend/app/)
 ├── frontend/                   # Frontend (React + Vite, Bulletproof React)
+├── ros2-recorder/              # Recorder service for ROS 2 (Python; see ros2-recorder/README.md)
+├── dora-recorder/              # Recorder service for dora dataflows (Rust; see dora-recorder/README.md)
 ├── simulator/                  # Development simulator (see simulator/README.md)
 ├── config/                     # Recording configs (YAML; selected via RECORDING_CONFIG)
 ├── docs/                       # Documentation
@@ -22,6 +24,8 @@ open-lutra/
 ├── .local/                     # Local materials (gitignored)
 ├── docker-compose.yml          # Development environment
 ├── docker-compose.prod.yml     # Production overrides
+├── docker-compose.dora.yml     # Uses the dora recorder (RECORDER=dora)
+├── docker-compose.dora-dev.yml # Adds the simulated dora robot (make up-dora)
 ├── Dockerfile                  # Backend image
 ├── Makefile                    # Command collection
 └── .env                        # Environment variables (gitignored)
@@ -44,10 +48,11 @@ Not every feature needs every file, and larger features add purpose-named module
 ```
 backend/app/
 ├── main.py          # FastAPI entry point, lifecycle management
+├── recorder_link.py # Follows the recorder service and passes its events to the features
 ├── settings.py      # pydantic-settings configuration + recording-config loader
 ├── dependencies/    # FastAPI Depends (DI, path validation, exception handlers)
 ├── features/        # Feature domains (Bulletproof pattern)
-│   ├── recording/       # Recording start/stop/status (ROS2BagRecorder subprocess)
+│   ├── recording/       # Recording start/stop/status (through the recorder service)
 │   ├── topics/          # Topic monitoring, SSE streams
 │   ├── recordings/      # Recording directory operations (list / rename / delete / meta)
 │   ├── analysis/        # Post-recording analysis (quality_report.json / timeline_data.json)
@@ -59,7 +64,7 @@ backend/app/
 │   └── config/          # System configuration, memory info
 ├── infra/           # Infrastructure layer
 │   ├── mcap/            # Shared MCAP I/O (reader, timestamp normalization, structure detection)
-│   ├── ros2/            # ROS2-related (rclpy node, CLI wrapper, QoS overrides, pty record process)
+│   ├── recorder/        # Client of the recorder service
 │   └── video/           # Shared ffmpeg encoding (command builders, NVENC probe, CPU fallback ladder)
 └── shared/          # Modules shared across multiple features (log manager, header.stamp utility)
 ```
@@ -110,6 +115,11 @@ frontend/src/
 Mirrors the `backend/app/` directory structure: `backend/app/features/<x>/<y>.py`
 is tested by `backend/tests/features/<x>/test_<y>.py`. Shared fixtures live in a
 `conftest.py` at the matching level.
+
+### Recorders
+
+`ros2-recorder/tests/` has one `test_<module>.py` per module. The dora recorder's
+unit tests are in the source files, as usual in Rust.
 
 ### Frontend
 

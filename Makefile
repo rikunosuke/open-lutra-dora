@@ -1,13 +1,14 @@
 # OpenLUTRA - Makefile
 # Simple launcher for use at robot sites
 
-.PHONY: help up dev-up down restart logs ps build stream \
+.PHONY: help up up-dora dev-up down restart logs ps build stream \
 	minio-up minio-down \
-	lint lint-backend lint-frontend \
-	test test-backend test-frontend \
-	test-cov test-cov-backend test-cov-frontend \
-	format format-backend format-frontend \
+	lint lint-backend lint-ros2-recorder lint-frontend \
+	test test-backend test-ros2-recorder test-frontend \
+	test-cov test-cov-backend test-cov-ros2-recorder test-cov-frontend \
+	format format-backend format-ros2-recorder format-frontend \
 	generate setup clean \
+	build-dora build-dora-recorder lint-dora-recorder test-dora-recorder \
 	prod-up prod-down prod-restart prod-logs prod-pull
 
 # GPU encoding: `.env`'s VIDEO_ENCODER is the only switch (see docs/SETUP.md, GPU encoding).
@@ -16,17 +17,22 @@
 # (last assignment wins; `export`, inline comments and quotes are tolerated) so the
 # GPU exposure and the backend setting cannot come from different sources.
 _ENV_VIDEO_ENCODER := $(shell sed -n -E 's/^[[:space:]]*(export[[:space:]]+)?VIDEO_ENCODER[[:space:]]*=//p' .env 2>/dev/null | sed -E 's/[[:space:]]+\#.*$$//' | tr -d "\"' \t\r" | tail -n 1)
+# RECORDER=dora in `.env` replaces the ROS 2 recorder in the production targets.
+_ENV_RECORDER := $(shell sed -n -E 's/^[[:space:]]*(export[[:space:]]+)?RECORDER[[:space:]]*=//p' .env 2>/dev/null | sed -E 's/[[:space:]]+\#.*$$//' | tr -d "\"' \t\r" | tail -n 1)
 # Naming files with -f turns off Compose's automatic docker-compose.override.yml, so
 # keep a local one in play when the GPU file is added.
 GPU_COMPOSE_FILES := $(if $(filter nvenc,$(_ENV_VIDEO_ENCODER)),-f docker-compose.yml $(if $(wildcard docker-compose.override.yml),-f docker-compose.override.yml) -f docker-compose.gpu.yml)
 DEV_COMPOSE := docker compose $(GPU_COMPOSE_FILES)
-PROD_COMPOSE := docker compose -f docker-compose.yml -f docker-compose.prod.yml $(if $(GPU_COMPOSE_FILES),-f docker-compose.gpu.yml)
+# The simulated dora robot (`make up-dora`) does not depend on RECORDER.
+DORA_DEV_COMPOSE := docker compose -f docker-compose.yml $(if $(wildcard docker-compose.override.yml),-f docker-compose.override.yml) -f docker-compose.dora.yml -f docker-compose.dora-dev.yml $(if $(GPU_COMPOSE_FILES),-f docker-compose.gpu.yml)
+PROD_COMPOSE := docker compose -f docker-compose.yml -f docker-compose.prod.yml $(if $(filter dora,$(_ENV_RECORDER)),-f docker-compose.dora.yml) $(if $(GPU_COMPOSE_FILES),-f docker-compose.gpu.yml)
 
 help:
 	@echo "OpenLUTRA"
 	@echo ""
 	@echo "Docker (development):"
 	@echo "  make up         - Start the development environment (with simulator)"
+	@echo "  make up-dora    - Start with a simulated dora robot instead of ROS 2"
 	@echo "  make dev-up     - Start in dev mode (VITE_DEV_MODE=true / show command copy and StatusBar)"
 	@echo "  make down       - Stop"
 	@echo "  make restart    - Restart (down + up)"
@@ -40,21 +46,31 @@ help:
 	@echo "  make minio-down - Stop MinIO"
 	@echo ""
 	@echo "Dev tools:"
-	@echo "  make lint              - Lint (all: backend + frontend)"
+	@echo "  make lint              - Lint (all: backend + ROS 2 recorder + frontend)"
 	@echo "  make lint-backend      - Lint (ruff + mypy)"
+	@echo "  make lint-ros2-recorder - Lint (ruff + mypy)"
 	@echo "  make lint-frontend     - Lint (tsc + biome)"
-	@echo "  make test              - Test (all: backend + frontend)"
+	@echo "  make test              - Test (all: backend + ROS 2 recorder + frontend)"
 	@echo "  make test-backend      - Test (pytest)"
+	@echo "  make test-ros2-recorder - Test (pytest)"
 	@echo "  make test-frontend     - Test (vitest)"
 	@echo "  make test-cov          - Test + coverage (all)"
 	@echo "  make test-cov-backend  - Test + coverage (pytest)"
+	@echo "  make test-cov-ros2-recorder - Test + coverage (pytest)"
 	@echo "  make test-cov-frontend - Test + coverage (vitest)"
-	@echo "  make format            - Format (all: backend + frontend)"
+	@echo "  make format            - Format (all: backend + ROS 2 recorder + frontend)"
 	@echo "  make format-backend    - Format (ruff)"
+	@echo "  make format-ros2-recorder - Format (ruff)"
 	@echo "  make format-frontend   - Format (biome)"
 	@echo "  make generate          - Regenerate API types (exports OpenAPI + runs orval)"
 	@echo "  make setup             - Initial setup (install dependencies)"
 	@echo "  make clean             - Clear caches"
+	@echo ""
+	@echo "dora recorder (runs in Docker):"
+	@echo "  make build-dora-recorder - Build the image"
+	@echo "  make build-dora          - Build the recorder and the dora simulator"
+	@echo "  make lint-dora-recorder  - Lint (rustfmt + clippy)"
+	@echo "  make test-dora-recorder  - Test (cargo test)"
 	@echo ""
 	@echo "Production (Linux):"
 	@echo "  make prod-pull - Pull code + rebuild + restart"
@@ -74,6 +90,14 @@ up:
 	@echo "  Frontend:  http://localhost:5173"
 	@echo "  Backend:   http://localhost:8000"
 	@echo "  Simulator: publishing robot dummy data"
+
+up-dora:
+	@echo "=== Starting development environment with a dora robot ==="
+	$(DORA_DEV_COMPOSE) --profile sim up -d
+	@echo "=== Started ==="
+	@echo "  Frontend:  http://localhost:5173"
+	@echo "  Backend:   http://localhost:8000"
+	@echo "  Simulator: dora dataflow publishing robot dummy data"
 
 dev-up:
 	@echo "=== Starting development environment in dev mode (VITE_DEV_MODE=true) ==="
@@ -126,15 +150,36 @@ minio-down:
 
 # ===== Dev tools =====
 
+# ----- dora recorder -----
+
+build-dora: build-dora-recorder
+	$(DORA_DEV_COMPOSE) --profile sim build simulator
+
+build-dora-recorder:
+	docker build -t open-lutra-dora-recorder:latest dora-recorder
+
+lint-dora-recorder:
+	@echo "=== Lint: dora recorder (rustfmt + clippy) ==="
+	docker build --target lint dora-recorder
+
+test-dora-recorder:
+	@echo "=== Tests: dora recorder (cargo test) ==="
+	docker build --target test dora-recorder
+
 # ----- lint -----
 
-lint: lint-backend lint-frontend
+lint: lint-backend lint-ros2-recorder lint-frontend
 
 lint-backend:
 	@echo "=== Lint (ruff) ==="
 	cd backend && uv run ruff check app/ tests/
 	@echo "=== Type check (mypy) ==="
 	cd backend && uv run mypy app/
+
+lint-ros2-recorder:
+	@echo "=== Lint: ROS 2 recorder (ruff + mypy) ==="
+	cd ros2-recorder && uv run ruff check recorder/ tests/
+	cd ros2-recorder && uv run mypy recorder/
 
 lint-frontend:
 	@echo "=== Type check (tsc) ==="
@@ -144,12 +189,16 @@ lint-frontend:
 
 # ----- test -----
 
-test: test-backend test-frontend
+test: test-backend test-ros2-recorder test-frontend
 
-# Runs on the host; rclpy is not required.
 test-backend:
 	@echo "=== Tests: Backend (pytest) ==="
 	cd backend && uv run pytest tests/ -v
+
+# Runs on the host; rclpy is not required.
+test-ros2-recorder:
+	@echo "=== Tests: ROS 2 recorder (pytest) ==="
+	cd ros2-recorder && uv run pytest tests/ -v
 
 test-frontend:
 	@echo "=== Tests: Frontend (vitest) ==="
@@ -157,12 +206,16 @@ test-frontend:
 
 # ----- test-cov -----
 
-test-cov: test-cov-backend test-cov-frontend
+test-cov: test-cov-backend test-cov-ros2-recorder test-cov-frontend
 
-# Runs on the host; rclpy is not required.
 test-cov-backend:
 	@echo "=== Tests + Coverage: Backend (pytest) ==="
 	cd backend && uv run pytest tests/ -v --cov=app --cov-report=term-missing --cov-fail-under=100
+
+# Runs on the host; rclpy is not required.
+test-cov-ros2-recorder:
+	@echo "=== Tests + Coverage: ROS 2 recorder (pytest) ==="
+	cd ros2-recorder && uv run pytest tests/ -v --cov=recorder --cov-report=term-missing --cov-fail-under=100
 
 test-cov-frontend:
 	@echo "=== Tests + Coverage: Frontend (vitest) ==="
@@ -170,12 +223,17 @@ test-cov-frontend:
 
 # ----- format -----
 
-format: format-backend format-frontend
+format: format-backend format-ros2-recorder format-frontend
 
 format-backend:
 	@echo "=== Format (Python) ==="
 	cd backend && uv run ruff format app/ tests/
 	cd backend && uv run ruff check --fix app/ tests/
+
+format-ros2-recorder:
+	@echo "=== Format (ROS 2 recorder) ==="
+	cd ros2-recorder && uv run ruff format recorder/ tests/
+	cd ros2-recorder && uv run ruff check --fix recorder/ tests/
 
 format-frontend:
 	@echo "=== Format (Frontend) ==="
@@ -193,6 +251,7 @@ generate:
 setup:
 	@echo "=== Installing dependencies ==="
 	cd backend && uv sync --extra dev
+	cd ros2-recorder && uv sync --extra dev
 	cd frontend && pnpm install
 	cp -n .env.example .env 2>/dev/null || true
 	@echo "=== Setup complete ==="
@@ -208,7 +267,7 @@ clean:
 
 # ===== Production (Linux) =====
 
-# Talks to real ROS2 via the host network.
+# Talks to the robot via the host network.
 prod-up:
 	@echo "=== Starting production environment (host network) ==="
 	$(PROD_COMPOSE) up -d

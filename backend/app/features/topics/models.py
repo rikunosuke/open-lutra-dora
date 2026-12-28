@@ -1,14 +1,14 @@
 """Internal domain models for topic monitoring.
 
-Mutable value objects that are updated from rclpy callbacks. Kept separate
-from the Pydantic schemas used for API responses (schemas.py).
+Mutable value objects that are updated from the arrivals the recorder reports.
+All times are on the recorder's clock. Kept separate from
+the Pydantic schemas used for API responses (schemas.py).
 
 See docs/domain/quality_analysis.md for the quality metric definitions.
 """
 
-import time
 from dataclasses import dataclass, field
-from typing import Any, ClassVar
+from typing import ClassVar
 
 from app.features.topics.schemas import TopicInfo
 
@@ -105,7 +105,6 @@ class TopicStats:
     is_subscribed: bool = False
     baseline_hz: float | None = None
     baseline_fixed: bool = False  # True: from YAML config, False: dynamically learned
-    latest_message: dict[str, Any] | None = None
     # Quality metric fields
     first_received_at: float | None = None
     total_gap_sec: float = 0.0
@@ -136,14 +135,6 @@ class TopicStats:
     _learner: BaselineLearner = field(default_factory=BaselineLearner, repr=False)
     # Last received time (used for gap detection across all modes)
     _last_msg_time: float = field(default=0.0, repr=False)
-    # On-demand message capture (flag is raised on API request; the next received message is converted)
-    _capture_next: bool = field(default=False, repr=False)
-    # For continuous image MJPEG streaming / sensor SSE streaming
-    _live_mode: bool = field(default=False, repr=False)
-    _live_raw_image: bytes = field(default=b"", repr=False)
-    # Live mode: sensor data (position array + joint names)
-    _live_positions: list[float] = field(default_factory=list, repr=False)
-    _live_joint_names: list[str] = field(default_factory=list, repr=False)
 
     # actual_hz cache (shared across all modes)
     _cached_actual_hz: float = field(default=0.0, repr=False)
@@ -155,13 +146,12 @@ class TopicStats:
         """Update quality metrics on message receipt.
 
         Args:
-            now: value of time.monotonic(). Drives the actual_hz counter.
+            now: arrival time. Drives the actual_hz counter.
             stamp: header.stamp (seconds). Used for loss detection only; when
                    None (message type without a header), that detection is
                    skipped.
 
-        The _last_msg_time used for gap detection is set directly with the
-        monotonic value in service.py.
+        The _last_msg_time used for gap detection is set directly in service.py.
         """
         # Hz counting is always monotonic, so a stalled topic decays towards 0.
         self._hz_count += 1
@@ -236,7 +226,7 @@ class TopicStats:
 
     def recent_gaps(self, window_sec: float = _QUALITY_WINDOW_SEC) -> list[GapRecord]:
         """Return gap records from the last ``window_sec`` seconds."""
-        cutoff = time.monotonic() - window_sec
+        cutoff = self._cached_at - window_sec
         return [g for g in self.gaps if g.timestamp > cutoff]
 
     @property
@@ -244,7 +234,7 @@ class TopicStats:
         """Data continuity score (last 10 seconds; 1.0 = no gaps)."""
         if self.first_received_at is None:
             return 1.0
-        elapsed = min(time.monotonic() - self.first_received_at, _QUALITY_WINDOW_SEC)
+        elapsed = min(self._cached_at - self.first_received_at, _QUALITY_WINDOW_SEC)
         if elapsed <= 0:
             return 1.0
         windowed_gap_sec = sum(g.duration for g in self.recent_gaps())

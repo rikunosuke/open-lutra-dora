@@ -21,12 +21,12 @@
 
 This project supports two development approaches.
 
-| Approach | Backend Editing | Frontend Editing | rclpy Completion | Use Case |
-|------|:---:|:---:|:---:|------|
-| **Host + `make up`** | o (hot reload) | o (Vite HMR) | x | Full-stack development |
-| **Dev Container** | o (directly inside the container) | x (requires separate startup) | o | Backend-focused development |
+| Approach | Backend Editing | Frontend Editing | Use Case |
+|------|:---:|:---:|------|
+| **Host + `make up`** | o (hot reload) | o (Vite HMR) | Full-stack development |
+| **Dev Container** | o (directly inside the container) | x (requires separate startup) | Backend-focused development |
 
-**Dev Container is recommended when editing rclpy-dependent code** (`backend/app/infra/ros2/topic_node.py`, `thread.py`): rclpy type completion and go-to-definition work there. Backend tests, lint, and type checks run on the host in either approach (see [Testing](#testing)).
+Tests, lint, and type checks run on the host in either approach (see [Testing](#testing)).
 
 ---
 
@@ -53,25 +53,25 @@ Host PC (macOS)
   └── VS Code (edits files on the host)
   └── Docker Compose
        ├── backend container (uvicorn hot reload)
+       ├── recorder container (`make restart` after edits)
        ├── frontend container (Vite HMR)
        └── simulator container
 ```
 
 - The editor runs on the host. Files are reflected into the container via a mount
-- rclpy is not present on the host, so completion does not work
 
 **Dev Container:**
 
 ```
 Host PC (macOS)
   └── VS Code (Remote) ───connect──→ VS Code Server inside the backend container
-                                    ├── Python extension (rclpy completion available)
+                                    ├── Python extension (completion, debugging)
                                     ├── Pylance (type checking)
                                     ├── Claude Code (shared conversation history)
                                     └── /app (source code)
 ```
 
-- The editor itself runs inside the container, so ROS2 packages such as rclpy can be referenced directly
+- The editor itself runs inside the container, so Python and ffmpeg are not needed on the host
 - Saved files are reflected inside the container immediately (not via a mount)
 
 ### Starting the Backend
@@ -79,7 +79,6 @@ Host PC (macOS)
 Inside the Dev Container, the backend does not start automatically (it waits with `sleep infinity`). Start it manually from a terminal:
 
 ```bash
-source /opt/ros/$ROS_DISTRO/setup.bash
 uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app/app
 ```
 
@@ -90,7 +89,6 @@ You can check the API docs in a browser at `http://localhost:8000/docs`.
 Run pytest directly inside the container:
 
 ```bash
-source /opt/ros/$ROS_DISTRO/setup.bash
 uv run pytest tests/ -v
 ```
 
@@ -137,7 +135,6 @@ docker volume ls | grep devcontainer-venv | awk '{print $2}' | xargs -r docker v
 **You added or updated a Python package:**
 
 ```bash
-source /opt/ros/$ROS_DISTRO/setup.bash
 uv sync
 ```
 
@@ -150,13 +147,17 @@ If you changed `pyproject.toml`, running `uv sync` inside the container is enoug
 ### Running Tests
 
 ```bash
-make test      # Everything (backend + frontend)
+make test      # Everything (backend + ROS 2 recorder + frontend)
 make test-cov  # Everything + coverage
 ```
 
 Per-side variants (`make test-backend`, `make test-cov-frontend`, ...) are listed by `make help`.
 
-Backend tests run on the host with `uv` alone — neither Docker nor rclpy is required. `app.main` imports the rclpy-dependent modules inside the lifespan, so `create_app()` (and therefore every router) is importable without ROS 2. `tests/conftest.py` defaults the `RECORDING_CONFIG` / `OUTPUT_DIR` variables that `Settings` requires, so plain `uv run pytest` and IDE test runners work without a `.env`. The same suite also runs inside the Dev Container.
+Backend tests run on the host with `uv` alone, without Docker or a recorder service. `tests/conftest.py` defaults the `RECORDING_CONFIG` / `OUTPUT_DIR` variables that `Settings` requires, so plain `uv run pytest` and IDE test runners work without a `.env`. The same suite also runs inside the Dev Container.
+
+The ROS 2 recorder's tests run on the host as well. Only `node.py` and `main.py` need `rclpy`; they are excluded from coverage, so check them against the simulator with `make up`.
+
+The [dora recorder](../dora-recorder/README.md) is tested separately with `make test-dora-recorder` (needs Docker, no Rust toolchain). Its unit tests are outside the coverage requirement; joining a dataflow needs a running dora daemon and is not covered by them.
 
 ### Test Layout
 
@@ -164,7 +165,7 @@ Backend tests run on the host with `uv` alone — neither Docker nor rclpy is re
 
 ### Testing Policy
 
-The policy below covers `backend/` and `frontend/`. `examples/greengrass/` (the AWS IoT Greengrass example and its Fleet Console) has no automated tests and is outside the coverage requirement; CI only lints it (`make -C examples/greengrass lint`).
+The policy below covers `backend/`, `ros2-recorder/`, and `frontend/`. `examples/greengrass/` (the AWS IoT Greengrass example and its Fleet Console) has no automated tests and is outside the coverage requirement; CI only lints it (`make -C examples/greengrass lint`).
 
 **Backend:**
 
@@ -174,7 +175,7 @@ Maintain 100% coverage. For code that cannot be tested, exclude it from coverage
 
 | Level | Mechanism | Targets |
 |---|---|---|
-| Per file | `[tool.coverage.run] omit` in `pyproject.toml` | rclpy runtime (`topic_node.py`, `thread.py`), Docker-only code (`memory_reader.py`), entry points (`main.py`) |
+| Per file | `[tool.coverage.run] omit` in `pyproject.toml` | rclpy runtime (`node.py` of the ROS 2 recorder), Docker-only code (`memory_reader.py`), entry points (`main.py`) |
 | Patterns | `[tool.coverage.report] exclude_also` | `if TYPE_CHECKING:`, `if __name__ == "__main__":`, `...` (Protocol abstract methods) |
 | Per line | `# pragma: no cover` | router.py endpoint functions, unreachable defensive code |
 
@@ -252,8 +253,9 @@ open frontend/coverage/index.html
 ### Commands
 
 ```bash
-make lint    # ruff + mypy (backend) / tsc + biome (frontend)
-make format  # ruff (backend) / biome (frontend)
+make lint    # ruff + mypy (backend, ROS 2 recorder) / tsc + biome (frontend)
+make format  # ruff (backend, ROS 2 recorder) / biome (frontend)
+make lint-dora-recorder  # rustfmt + clippy (dora recorder, in Docker)
 make -C examples/greengrass lint  # ruff (Fleet Console) / terraform fmt (Greengrass example)
 ```
 
@@ -261,7 +263,7 @@ Per-side variants (`make lint-backend`, `make format-frontend`, ...) are listed 
 
 ### Tool Configuration
 
-ruff and mypy (strict mode) are configured in `backend/pyproject.toml` — the rclpy / rosidl modules lack type stubs and are excluded there. Biome and tsc are configured in `frontend/biome.json` / `frontend/tsconfig.json`.
+ruff and mypy (strict mode) are configured in `backend/pyproject.toml`; `ros2-recorder/pyproject.toml` extends its ruff settings and excludes the rclpy / rosidl modules, which lack type stubs, from mypy. Biome and tsc are configured in `biome.json` / `frontend/tsconfig.json`.
 
 ---
 
@@ -334,7 +336,7 @@ Which edits are picked up by a restart and which need `make build` differs per c
 
 ## Dependency Updates
 
-Dependency updates are proposed as pull requests by [Renovate](https://docs.renovatebot.com/), configured in [renovate.json](../renovate.json). It covers the backend and example `uv` projects, the frontend `pnpm` project, Node.js / pnpm versions, Dockerfile base images, and GitHub Actions.
+Dependency updates are proposed as pull requests by [Renovate](https://docs.renovatebot.com/), configured in [renovate.json](../renovate.json). It covers the backend, ROS 2 recorder, and example `uv` projects, the frontend `pnpm` project, the dora recorder's `cargo` project, Node.js / pnpm versions, Dockerfile base images, and GitHub Actions.
 
 - **Two-week cooldown**: a release is proposed only once it has been published for at least 14 days (`minimumReleaseAge`). Until then, the update waits on the Dependency Dashboard issue.
 - **Security fixes are exempt**: updates that fix a known vulnerability (GitHub security advisories and [OSV](https://osv.dev/)) are proposed immediately, labelled `security`. GitHub's Dependabot alerts must be enabled on the repository for the advisory source.

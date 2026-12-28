@@ -1,0 +1,66 @@
+[project]
+name = "open-lutra-ros2-recorder"
+version = "0.7.0"
+description = "Records and observes ROS 2 topics for OpenLUTRA"
+# Python of the ROS 2 distros: 3.10 (Humble) and 3.12 (Jazzy)
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+authors = [{ name = "FastLabel Inc." }]
+dependencies = [
+    "fastapi>=0.110.0",
+    "uvicorn[standard]>=0.27.0",
+    "pydantic>=2.6.0",
+    "PyYAML>=6.0",
+    "mcap>=1.1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ruff>=0.3.0",
+    "mypy>=1.8.0,<2",
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+    "pytest-cov>=6.0.0",
+    "httpx>=0.27.0",
+    "types-PyYAML>=6.0.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+extend = "../backend/pyproject.toml"
+src = ["recorder", "tests"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*" = ["ARG"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["recorder"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["rclpy.*", "rosidl_runtime_py.*", "mcap.*"]
+ignore_missing_imports = true
+
+[tool.coverage.run]
+source = ["recorder"]
+omit = [
+    "recorder/node.py", # rclpy node (requires the ROS 2 runtime)
+    "recorder/main.py", # Entry point (requires the ROS 2 runtime)
+]
+
+[tool.coverage.report]
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "\\.\\.\\.", # Protocol methods
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]

@@ -44,18 +44,16 @@ services:
       - sim
     restart: unless-stopped
 
-  # --- Backend: FastAPI + ROS2 ---
-  backend:
+  # --- Recorder: records and observes the robot's topics for the backend ---
+  # Not published to the host: its API has no access control.
+  recorder:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ./ros2-recorder
       args:
         ROS_DISTRO: ${TARGET_ROS_DISTRO:-humble}
-    image: open-lutra-backend:${TARGET_ROS_DISTRO:-humble}
-    container_name: open-lutra-backend
-    # Forward .env into the container so optional features can read their
-    # settings without each variable needing an explicit `environment:` entry.
-    # Hardcoded `environment:` values below still override matching .env keys.
+    image: open-lutra-ros2-recorder:${TARGET_ROS_DISTRO:-humble}
+    container_name: open-lutra-recorder
+    # For DDS settings such as FASTRTPS_DEFAULT_PROFILES_FILE.
     env_file:
       - path: .env
         required: false
@@ -64,10 +62,36 @@ services:
       - OUTPUT_DIR=/data/output
       - RECORDING_CONFIG=${RECORDING_CONFIG:-config/simulator.yaml}
       - HOST=0.0.0.0
+      - PORT=8001
+    volumes:
+      - ./ros2-recorder/recorder:/app/recorder:ro
+      - ./config:/app/config:ro
+      - ${OUTPUT_DIR:-./output}:/data/output
+    # A recording in progress is saved when the service stops.
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  # --- Backend: FastAPI ---
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: open-lutra-backend:latest
+    container_name: open-lutra-backend
+    # Forward .env into the container so optional features can read their
+    # settings without each variable needing an explicit `environment:` entry.
+    # Hardcoded `environment:` values below still override matching .env keys.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - RECORDER_URL=http://recorder:8001
+      - OUTPUT_DIR=/data/output
+      - RECORDING_CONFIG=${RECORDING_CONFIG:-config/simulator.yaml}
+      - HOST=0.0.0.0
       - PORT=8000
       - DEBUG=${DEBUG:-true}
-    # Same server the image runs by default, plus autoreload over the mounted
-    # source. The entrypoint sources ROS 2 and resolves ROS_DOMAIN_ID first.
+    # Same server the image runs by default, plus autoreload over the mounted source.
     command: ["uv", "run", "--locked", "--offline", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "/app/app"]
     volumes:
       - ./backend/app:/app/app

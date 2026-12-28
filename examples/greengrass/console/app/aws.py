@@ -36,7 +36,7 @@ PROBLEMS = {
     "deploy_failed": ("Deployment failed", "warning"),
     "version": ("Version differs from deployment", "warning"),
 }
-IMAGE_REPOSITORIES = ("open-lutra-backend", "open-lutra-frontend")
+IMAGE_REPOSITORIES = ("open-lutra-backend", "open-lutra-ros2-recorder", "open-lutra-frontend")
 HISTORY_LIMIT = 20
 
 _pool = ThreadPoolExecutor(max_workers=8)

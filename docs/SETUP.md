@@ -24,7 +24,7 @@
 | Docker Compose | 2.0+ | Multi-container management |
 | Node.js | 22.x | Frontend development (local lint/type-check) |
 | pnpm | 11.x | Frontend package manager (also available via Node.js Corepack) |
-| Python | 3.10 / 3.12 | Backend development (local lint); uv installs the pinned version automatically |
+| Python | 3.12 | Backend and ROS 2 recorder development (local lint); uv installs the pinned version automatically |
 | uv | latest | Python package manager |
 
 > **A local ROS2 install is not required.** ROS2 runs inside a Docker container, so there is no need to install ROS2 on a developer's machine.
@@ -49,7 +49,7 @@ make setup
 ```
 
 This command performs the following:
-- Installs Python dependencies (`uv sync --extra dev`) into `backend/.venv`, using the Python version pinned in `backend/.python-version` (3.12, matching the Jazzy image; uv downloads it if needed). Set `UV_PYTHON` to override it, as CI does to test 3.10.
+- Installs Python dependencies (`uv sync --extra dev`) into `backend/.venv` and `ros2-recorder/.venv`, using the Python version pinned in their `.python-version` (3.12; uv downloads it if needed). The ROS 2 recorder also runs on Python 3.10: set `UV_PYTHON` to test it, as CI does.
 - Installs frontend dependencies (`cd frontend && pnpm install`)
 - Copies `.env.example` → `.env` (only if it does not already exist)
 
@@ -69,12 +69,13 @@ RECORDING_CONFIG=config/simulator.yaml   # Required: use the bundled simulator c
 make up
 ```
 
-Three containers start:
+Four containers start:
 
 | Service | URL | Description |
 |----------|-----|------|
 | Frontend | http://localhost:5173 | Vite dev server (HMR enabled) |
 | Backend | http://localhost:8000 | FastAPI (auto-reload enabled) |
+| Recorder | not published | Records and observes the ROS 2 topics |
 | Simulator | - | Robot dummy data publisher |
 
 ### 5. Verify
@@ -97,6 +98,7 @@ Lint (`make lint`), tests (`make test`), and formatting (`make format`) run on y
 
 ### Prerequisites (Production)
 
+- For a robot that runs dora instead of ROS 2, also follow [dora setup](domain/dora.md#setup)
 - Linux with Docker (Ubuntu 22.04 / 24.04 recommended); ROS 2 itself runs in the container — see [ROS 2 Distro](#ros-2-distro-humble--jazzy)
 - A real robot must be connected to the same network
 - `ros_domain_id` in `config/*.yaml` must match the robot's setting
@@ -135,6 +137,7 @@ Recording-specific configuration is managed in YAML files under the `config/` di
 
 | Preset | File | Use Case |
 |---|---|---|
+| dora simulator | `config/dora_simulator.yaml` | Used by [`make up-dora`](domain/dora.md#try-it-with-the-simulator); template for dora robots |
 | Simulator (default) | `config/simulator.yaml` | 3 cameras (30Hz) + 5 joint/scalar topics (100Hz); also serves as a template for physical-robot recording configs |
 
 #### YAML Configuration Items
@@ -148,6 +151,7 @@ Recording-specific configuration is managed in YAML files under the `config/` di
 | `monitor_qos_depth` | QoS queue depth for topic-monitoring subscriptions |
 | `default_topics` | List of topic names recorded by default (individually toggleable in the UI) |
 | `expected_hz_patterns` | Expected Hz per topic pattern (`fnmatch`; the first match wins, including dynamically discovered topics). With `hz` the baseline is fixed; without it, it is dynamically learned — see [Baseline Hz](domain/quality_analysis.md#baseline-hz) |
+| `dora` | How to read the topics of a dora robot; unused for ROS 2 — see [dora recordings](domain/dora.md) |
 | `stamp_quality` | Whether the live-quality `loss_rate` is computed from `header.stamp` (real robots: `true`). See [DDS Communication and Gaps](domain/dds_gap.md) |
 | `metadata_fields` | Pre-registered metadata fields (operator ID, target object, …) offered before recording. See [Pre-registered metadata](domain/metadata.md) |
 | `collection_stats` | Whether the app header shows today's collection summary (`enabled`, default `false`). See [Today's collection summary](domain/collection_stats.md) |
@@ -160,7 +164,9 @@ The `.env` file holds only infrastructure and connection settings:
 | Variable | Default | Description |
 |------|-----------|------|
 | `RECORDING_CONFIG` | _required_ | Path to the recording configuration YAML (startup fails if unset) |
-| `TARGET_ROS_DISTRO` | `humble` | ROS 2 distro of the backend / simulator images. See [ROS 2 Distro](#ros-2-distro-humble--jazzy) |
+| `TARGET_ROS_DISTRO` | `humble` | ROS 2 distro of the recorder / simulator images. See [ROS 2 Distro](#ros-2-distro-humble--jazzy) |
+| `RECORDER` | `ros2` | Recorder that the production targets start: `ros2` or `dora`. See [dora setup](domain/dora.md#setup) |
+| `DORA_DATAFLOW` | - | Name or UUID of the dora dataflow; only needed when several are running |
 | `OUTPUT_DIR` | _required_ | Directory where recording data is stored (startup fails if unset) |
 | `HOST` | `0.0.0.0` | Server bind address |
 | `PORT` | `8000` | Server port number |
@@ -173,7 +179,7 @@ The `.env` file holds only infrastructure and connection settings:
 
 ### ROS 2 Distro (Humble / Jazzy)
 
-The backend and simulator images are built for one ROS 2 distro, chosen by `TARGET_ROS_DISTRO` (Compose reads it from `.env` or the shell and passes it as the `ROS_DISTRO` build arg). It is deliberately not named `ROS_DISTRO`: sourcing ROS 2 on the host sets that variable, which Compose would let override `.env`; and since `.env` is also passed to the backend container, a `ROS_DISTRO` line there would override the image's own `ENV ROS_DISTRO` (so a Humble image could report itself as Jazzy).
+The recorder and simulator images are built for one ROS 2 distro, chosen by `TARGET_ROS_DISTRO` (Compose reads it from `.env` or the shell and passes it as the `ROS_DISTRO` build arg). It is deliberately not named `ROS_DISTRO`: sourcing ROS 2 on the host sets that variable, which Compose would let override `.env`; and since `.env` is also passed to the recorder container, a `ROS_DISTRO` line there would override the image's own `ENV ROS_DISTRO` (so a Humble image could report itself as Jazzy).
 
 | `TARGET_ROS_DISTRO` | Base image | Python |
 |---|---|---|
@@ -184,9 +190,9 @@ The backend and simulator images are built for one ROS 2 distro, chosen by `TARG
 TARGET_ROS_DISTRO=jazzy make up     # or set TARGET_ROS_DISTRO=jazzy in .env (also applies to make prod-up)
 ```
 
-Each distro is its own image tag (`open-lutra-backend:humble` / `open-lutra-backend:jazzy`, likewise for the simulator), so switching back and forth does not rebuild anything once both exist. `make build` rebuilds only the selected distro.
+Each distro is its own image tag (`open-lutra-ros2-recorder:humble` / `open-lutra-ros2-recorder:jazzy`, likewise for the simulator), so switching back and forth does not rebuild anything once both exist. `make build` rebuilds only the selected distro.
 
-OpenLUTRA's distro does not have to match the robot's: topics travel over the standard RTPS protocol, so a Jazzy backend records a Humble robot and vice versa, as long as both sides use the same RMW (`rmw_fastrtps_cpp`) and the same message definitions. Custom message packages have to be built into the image from the same `.msg` sources the robot uses ([examples/custom_ros2_messages/](../examples/custom_ros2_messages/)).
+OpenLUTRA's distro does not have to match the robot's: topics travel over the standard RTPS protocol, so a Jazzy recorder records a Humble robot and vice versa, as long as both sides use the same RMW (`rmw_fastrtps_cpp`) and the same message definitions. Custom message packages have to be built into the image from the same `.msg` sources the robot uses ([examples/custom_ros2_messages/](../examples/custom_ros2_messages/)).
 
 ---
 
@@ -370,7 +376,11 @@ The published topics, fault-simulation modes, and all environment variables are 
 
 1. **Check `ROS_DOMAIN_ID`**: ensure `ros_domain_id` in `config/*.yaml` matches the robot's setting
 2. **Check the network**: production requires `network_mode: host`
-3. **Check the DDS implementation**: the robot and this system must be able to discover each other over RTPS. Run `ros2 doctor --report` inside the backend container to confirm the active middleware (`rmw_fastrtps_cpp`)
+3. **Check the DDS implementation**: the robot and this system must be able to discover each other over RTPS. Run `ros2 doctor --report` inside the recorder container to confirm the active middleware (`rmw_fastrtps_cpp`)
+
+### "Recorder not responding"
+
+The backend cannot reach the recorder service, so whether a recording is running is unknown. Check `docker logs open-lutra-recorder`. The backend connects again on its own once the service answers.
 
 ### Docker Build Fails
 
@@ -402,7 +412,7 @@ make restart
 
 ### A Container Keeps Restarting After an Update
 
-The images carry the backend virtualenv and the frontend `node_modules`, so an image built before the update can disagree with the working tree it is started against. Rebuild, then start again:
+The images carry the Python virtualenvs and the frontend `node_modules`, so an image built before the update can disagree with the working tree it is started against. Rebuild, then start again:
 
 ```bash
 make down

@@ -5,8 +5,6 @@ status), dynamic baseline learning (maybe_learn_baseline), and its
 conversion method (to_api).
 """
 
-from unittest.mock import patch
-
 import pytest
 
 from app.features.topics.models import GapRecord, TopicStats
@@ -219,8 +217,7 @@ class TestLossRate:
         stats.refresh_cache(160.1)
         assert stats.loss_rate == pytest.approx(0.5, abs=0.02)
 
-    @patch("app.features.topics.models.time.monotonic", return_value=110.0)
-    def test_danger_returns_zero(self, _mock_time: object) -> None:
+    def test_danger_returns_zero(self) -> None:
         """Returns 0.0 in the danger state."""
         stats = TopicStats(
             name="/t",
@@ -244,33 +241,33 @@ class TestContinuityScore:
         stats = TopicStats(name="/t", msg_type="std_msgs/msg/String")
         assert stats.continuity_score == 1.0
 
-    @patch("app.features.topics.models.time.monotonic", return_value=110.0)
-    def test_no_gaps(self, _mock_time: object) -> None:
+    def test_no_gaps(self) -> None:
         """Returns 1.0 when there are no gaps."""
         stats = TopicStats(
             name="/t",
+            _cached_at=110.0,
             msg_type="std_msgs/msg/String",
             first_received_at=100.0,
             total_gap_sec=0.0,
         )
         assert stats.continuity_score == 1.0
 
-    @patch("app.features.topics.models.time.monotonic", return_value=110.0)
-    def test_with_gaps(self, _mock_time: object) -> None:
+    def test_with_gaps(self) -> None:
         """With a 5 s gap inside the most recent 60 s window: 1 - 5/10 = 0.5."""
         stats = TopicStats(
             name="/t",
+            _cached_at=110.0,
             msg_type="std_msgs/msg/String",
             first_received_at=100.0,
             gaps=[GapRecord(timestamp=105.0, duration=5.0)],
         )
         assert stats.continuity_score == pytest.approx(0.5, abs=0.01)
 
-    @patch("app.features.topics.models.time.monotonic", return_value=100.0)
-    def test_elapsed_zero(self, _mock_time: object) -> None:
+    def test_elapsed_zero(self) -> None:
         """When elapsed time is zero, returns 1.0 (avoids division by zero)."""
         stats = TopicStats(
             name="/t",
+            _cached_at=100.0,
             msg_type="std_msgs/msg/String",
             first_received_at=100.0,
         )

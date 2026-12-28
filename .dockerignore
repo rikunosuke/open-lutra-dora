@@ -37,6 +37,10 @@ output
 # Frontend (built separately)
 frontend
 
+# Recorders (have their own images)
+dora-recorder
+ros2-recorder
+
 # Greengrass example (runs on the operator's PC, not in the backend image)
 examples/greengrass
 

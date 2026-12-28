@@ -38,7 +38,7 @@ for name in "$COMPONENT_NAME" "$STATUS_COMPONENT_NAME"; do
   fi
 done
 
-for image in backend frontend; do
+for image in backend ros2-recorder frontend; do
   aws ecr describe-images --repository-name "open-lutra-$image" \
     --image-ids imageTag="$IMAGE_TAG" --query 'imageDetails[0].imageTags' --output text >/dev/null
 done

@@ -12,7 +12,7 @@
           "recording"
         ],
         "summary": "Start Recording",
-        "description": "Start recording ROS2 topics.",
+        "description": "Start recording robot topics.",
         "operationId": "startRecording",
         "requestBody": {
           "content": {
@@ -40,6 +40,9 @@
           },
           "500": {
             "description": "Failed to start recording"
+          },
+          "503": {
+            "description": "The recorder is not available"
           },
           "422": {
             "description": "Validation Error",
@@ -75,6 +78,9 @@
           },
           "409": {
             "description": "Not currently recording"
+          },
+          "503": {
+            "description": "The recorder is not available"
           }
         }
       }
@@ -97,6 +103,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The recorder is not available, so the status is unknown"
           }
         }
       }
@@ -398,7 +407,7 @@
           "topics"
         ],
         "summary": "Get Latest Message",
-        "description": "Return the latest message data for the given topic.\n\nOn-demand capture mode: the first request only raises a flag and returns\nnull; the next received message populates ``latest_message``. Clients\nre-fetch via ``refetchInterval`` to pick up the actual data. The contents\nof ``message`` depend on the ROS message type (``msg_type``) and the\nstructure varies dynamically.",
+        "description": "Return the next message of the given topic.\n\n``message`` is null when none arrives within about a second. Its structure\ndepends on the message type (``msg_type``).",
         "operationId": "getTopicMessage",
         "parameters": [
           {
@@ -1856,7 +1865,7 @@
           "is_subscribed"
         ],
         "title": "DiscoveredTopic",
-        "description": "A topic discovered in the DDS domain that has not yet been subscribed."
+        "description": "A topic of the robot that has not yet been subscribed."
       },
       "ExportRequest": {
         "properties": {
@@ -2325,7 +2334,7 @@
               }
             ],
             "title": "Message",
-            "description": "ROS-message-type-dependent dict; null when no message has been received yet"
+            "description": "Message-type-dependent dict; null when no message has arrived"
           }
         },
         "type": "object",
@@ -2333,7 +2342,7 @@
           "message"
         ],
         "title": "LatestMessageResponse",
-        "description": "Response for GET /api/topics/message.\n\nBecause capture is on-demand, `message` is null on the first request and\nbefore any message has been received. Clients should treat null as\n\"waiting for the next message to arrive\"."
+        "description": "Response for GET /api/topics/message.\n\nClients should treat null as \"waiting for the next message to arrive\"."
       },
       "LeRobotConfigResponse": {
         "properties": {

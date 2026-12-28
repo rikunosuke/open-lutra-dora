@@ -1,0 +1,28 @@
+# Dataflow of the simulated dora robot. It does not know about the recorder,
+# which adds itself to the running dataflow.
+nodes:
+  - id: slave_arm
+    path: /usr/local/bin/python
+    args: /simulator/dora/arm.py
+    env: { ARM: slave_arm_left }
+    outputs: [state, gripper, pose]
+  - id: master_arm
+    path: /usr/local/bin/python
+    args: /simulator/dora/arm.py
+    env: { ARM: master_arm_left }
+    outputs: [state, hand]
+  - id: chest_cam
+    path: /usr/local/bin/python
+    args: /simulator/dora/camera.py
+    env: { CAMERA: chest }
+    outputs: [image]
+  - id: head_cam
+    path: /usr/local/bin/python
+    args: /simulator/dora/camera.py
+    env: { CAMERA: head }
+    outputs: [image]
+  - id: left_arm_cam
+    path: /usr/local/bin/python
+    args: /simulator/dora/camera.py
+    env: { CAMERA: left_arm }
+    outputs: [image]

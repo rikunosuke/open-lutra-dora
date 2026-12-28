@@ -1,24 +1,23 @@
 """Tests for the topic monitoring API endpoints."""
 
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app.dependencies import set_monitor, set_recorder
+from app.dependencies import set_monitor, set_recorder_client
 from app.features.topics import (
     DiscoveredTopic,
     TopicInfo,
 )
+from app.infra.recorder import RecorderUnavailableError
 from app.main import create_app
 
 
 @pytest.fixture
-def mock_recorder() -> MagicMock:
-    """Creates a mock recorder for testing."""
-    recorder = MagicMock()
-    recorder.is_recording = False
-    return recorder
+def mock_client() -> AsyncMock:
+    """Connection to the recorder service."""
+    return AsyncMock()
 
 
 @pytest.fixture
@@ -48,16 +47,16 @@ def mock_monitor() -> MagicMock:
             is_subscribed=False,
         ),
     ]
-    monitor.get_latest_message.return_value = {"data": [1.0, 2.0]}
     monitor.update_subscriptions.return_value = ["/robot_slave/states"]
+    monitor.wanted_topics = {"/robot_slave/states": None}
     return monitor
 
 
 @pytest.fixture
-def client(mock_recorder: MagicMock, mock_monitor: MagicMock) -> TestClient:
+def client(mock_client: AsyncMock, mock_monitor: MagicMock) -> TestClient:
     """Creates a test client wired up to the mock services."""
     app = create_app()
-    set_recorder(mock_recorder)
+    set_recorder_client(mock_client)
     set_monitor(mock_monitor)
     return TestClient(app)
 
@@ -84,30 +83,25 @@ class TestListTopics:
 class TestLatestMessage:
     """Tests for GET /api/topics/message."""
 
-    def test_get_latest_message(self, client: TestClient) -> None:
-        response = client.get("/api/topics/message?topic=/robot_slave/states")
+    @pytest.mark.parametrize("message", [{"data": [1.0, 2.0]}, None])
+    def test_get_latest_message(self, client: TestClient, message: dict[str, object] | None) -> None:
+        """The absence of a message is a successful response rather than an error."""
+        with patch("app.features.topics.router.read_message", return_value=message):
+            response = client.get("/api/topics/message?topic=/robot_slave/states")
         assert response.status_code == 200
-        assert response.json() == {"message": {"data": [1.0, 2.0]}}
-
-    def test_get_latest_message_no_message_yet(self, client: TestClient, mock_monitor: MagicMock) -> None:
-        """Returns 200 + message=null when nothing has been received yet (not 404).
-
-        With on-demand capture, the first call always returns null, so this is
-        treated as a successful response rather than an error.
-        """
-        mock_monitor.get_latest_message.return_value = None
-        response = client.get("/api/topics/message?topic=/unknown")
-        assert response.status_code == 200
-        assert response.json() == {"message": None}
+        assert response.json() == {"message": message}
 
 
 class TestUpdateSubscriptions:
     """Tests for PUT /api/topics/subscriptions."""
 
-    def test_update_subscriptions(self, client: TestClient) -> None:
-        response = client.put(
-            "/api/topics/subscriptions",
-            json={"topics": ["/robot_slave/states"]},
-        )
+    def test_update_subscriptions(self, client: TestClient, mock_client: AsyncMock) -> None:
+        response = client.put("/api/topics/subscriptions", json={"topics": ["/robot_slave/states"]})
         assert response.status_code == 200
         assert response.json()["subscribed"] == ["/robot_slave/states"]
+        mock_client.set_subscriptions.assert_awaited_once_with({"/robot_slave/states": None})
+
+    def test_selection_is_kept_while_the_recorder_is_away(self, client: TestClient, mock_client: AsyncMock) -> None:
+        mock_client.set_subscriptions.side_effect = RecorderUnavailableError("gone")
+        response = client.put("/api/topics/subscriptions", json={"topics": ["/robot_slave/states"]})
+        assert response.status_code == 200

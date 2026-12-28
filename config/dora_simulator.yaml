@@ -1,0 +1,75 @@
+# Recording configuration of the dora simulator (`make up-dora`)
+#
+# Template for a physical dora robot: copy it to e.g. config/myrobot.yaml and
+# adjust the topics (`<node>/<output>`). The options that are not specific to
+# dora are documented in simulator.yaml, the `dora:` section in
+# docs/domain/dora.md.
+
+robot_name: DoraSimulator
+stamp_quality: true
+
+default_topics:
+  - chest_cam/image
+  - head_cam/image
+  - left_arm_cam/image
+  - slave_arm/state
+  - slave_arm/gripper
+  - slave_arm/pose
+  - master_arm/state
+  - master_arm/hand
+
+# What the data does not say about itself. Images are recognized by their
+# `encoding` parameter; `stamp` names the parameter that holds the sensor time.
+dora:
+  topics:
+    chest_cam/image: { stamp: stamp_ns }
+    head_cam/image: { stamp: stamp_ns }
+    left_arm_cam/image: { stamp: stamp_ns }
+    slave_arm/state: { kind: joint, stamp: stamp_ns }
+    slave_arm/gripper: { stamp: stamp_ns }
+    slave_arm/pose: { stamp: stamp_ns }
+    master_arm/state: { kind: joint, stamp: stamp_ns }
+    master_arm/hand: { stamp: stamp_ns }
+
+expected_hz_patterns:
+  - pattern: "*/image"
+    hz: 30
+  - pattern: "*_arm/*"
+    hz: 100
+
+validators:
+  - name: required_topics_present
+    topics: [chest_cam/image, head_cam/image, left_arm_cam/image, slave_arm/state, master_arm/state]
+  - name: total_duration_sec
+    min_sec: 5
+    max_sec: 30
+
+lerobot_export:
+  fps: 30
+  robot_type: dora_simulator
+  images:
+    chest: chest_cam/image
+    head: head_cam/image
+    left_arm: left_arm_cam/image
+  observation:
+    state:
+      - topic: slave_arm/state
+        type: list
+        field: position
+        indices: [0, 1, 2, 3, 4, 5, 6]
+    gripper:
+      - topic: slave_arm/gripper
+        type: number
+        field: data
+    ee_pos:
+      - topic: slave_arm/pose
+        type: struct
+        keys: [x, y, z]
+  action:
+    - topic: master_arm/state
+      type: list
+      field: position
+      indices: [0, 1, 2, 3, 4, 5, 6]
+    - topic: master_arm/hand
+      type: number
+      field: data

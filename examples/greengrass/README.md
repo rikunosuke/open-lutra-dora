@@ -1,6 +1,6 @@
 # OpenLUTRA on AWS IoT Greengrass
 
-Deploys this repository's OpenLUTRA to edge PCs with Amazon ECR and AWS IoT Greengrass V2, and monitors them. The backend image is built from the repository's root `Dockerfile`; the frontend is built into static files from `frontend/` and served by nginx.
+Deploys this repository's OpenLUTRA to edge PCs with Amazon ECR and AWS IoT Greengrass V2, and monitors them. The backend image is built from the repository's root `Dockerfile`, the recorder image from `ros2-recorder/`; the frontend is built into static files from `frontend/` and served by nginx.
 
 > [!NOTE]
 > This is a sample implementation of deploying OpenLUTRA with Greengrass, not meant to be used in production as-is. Adapt the component name, region, recording config, monitoring thresholds, and so on to your environment.
@@ -68,8 +68,8 @@ make release COMPONENT_VERSION=0.2.1 AWS_VAULT_PROFILE=<profile>
 make deploy COMPONENT_VERSION=0.2.1 THING_GROUP=<group> RECORDING_CONFIG=greengrass/config/example.yaml AWS_VAULT_PROFILE=<profile>
 ```
 
-- The backend image is built from the root `Dockerfile` and the frontend image from `docker/frontend.Dockerfile`, both with the repository root as the build context (the frontend's is filtered by `docker/frontend.Dockerfile.dockerignore`).
-- The image tag (`IMAGE_TAG`) is `git describe --tags` of the last commit that changed what goes into the images (the root `Dockerfile`, `.dockerignore`, `.env.example`, `backend/`, `config/`, `frontend/`, `examples/greengrass/docker/`). A commit that touches only the rest of `examples/greengrass/` needs no new push. ECR tags cannot be overwritten, so a tag can be pushed only once. `make image-tag` prints it.
+- The recorder image is built from `ros2-recorder/`. The backend image is built from the root `Dockerfile` and the frontend image from `docker/frontend.Dockerfile`, both with the repository root as the build context (the frontend's is filtered by `docker/frontend.Dockerfile.dockerignore`).
+- The image tag (`IMAGE_TAG`) is `git describe --tags` of the last commit that changed what goes into the images (the root `Dockerfile`, `.dockerignore`, `.env.example`, `backend/`, `ros2-recorder/`, `config/`, `frontend/`, `examples/greengrass/docker/`). A commit that touches only the rest of `examples/greengrass/` needs no new push. ECR tags cannot be overwritten, so a tag can be pushed only once. `make image-tag` prints it.
 - Images are built for `linux/amd64` by default. Change it with `PLATFORM=...`.
 - The component name defaults to `com.example.OpenLutra`. Write a name in your own domain and the recipe publisher in `COMPONENT_NAME` / `COMPONENT_PUBLISHER` in `.env` (see `.env.example`). Changing the name makes a different component; version and deployment history do not carry over.
 - Specify `COMPONENT_VERSION` every time. Only the `MAJOR.MINOR.PATCH` form is allowed (versions with a hyphen cannot be resolved on the device). It is independent of `IMAGE_TAG`.

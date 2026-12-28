@@ -43,7 +43,7 @@ body:
     attributes:
       label: Related area
       options:
-        - Recording (start / stop, ros2 bag record)
+        - Recording (start / stop, recorder service)
         - Live topic monitoring (Hz, miss rate, SSE)
         - Quality analysis / timeline
         - Recordings browser (list, detail, delete)

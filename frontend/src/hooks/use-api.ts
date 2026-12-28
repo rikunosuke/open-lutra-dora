@@ -88,11 +88,19 @@ export function useLeRobotConfig() {
 
 // --- Continuous polling queries ---
 
+/** Whether the recorder does not answer; the last known recording status may then be outdated. */
+export function useIsRecorderUnavailable(): boolean {
+  return useGetRecordingStatus({
+    query: { refetchInterval: 1000, retry: false },
+  }).isError;
+}
+
 /** Poll the recording status every second. */
 export function useRecordingStatus() {
   return useGetRecordingStatus<RecordingStatus>({
     query: {
       refetchInterval: 1000,
+      retry: false,
       select: (resp) => resp.data as RecordingStatus,
     },
   });
@@ -104,6 +112,7 @@ export function useIsRecording(): boolean {
     useGetRecordingStatus<boolean>({
       query: {
         refetchInterval: 1000,
+        retry: false,
         select: (resp) => (resp.data as RecordingStatus).is_recording,
       },
     }).data ?? false
@@ -357,11 +366,10 @@ export function useStartVideoGeneration() {
   });
 }
 
-/** Fetch the latest message for a given topic.
+/** Fetch the next message of a given topic.
  *
- * The backend uses on-demand capture: the first call returns `message=null` (it sets a flag and
- * populates the real data on the next receive). `null` means "not yet received", so callers
- * should branch into a "waiting" display.
+ * `null` means that none arrived within about a second, so callers should branch into a
+ * "waiting" display.
  */
 export function useTopicMessage(topicName: string | null) {
   return useGetTopicMessage<Record<string, unknown> | null>(

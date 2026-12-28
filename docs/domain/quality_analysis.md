@@ -45,7 +45,7 @@ Before pressing record, check that topics are streaming in the live topics list.
 
 ## 2. During recording: real-time monitoring
 
-Once recording starts, `TopicMonitor` (rclpy) streams quality data over SSE every second. The live topics list updates per-topic, a details panel appears when a topic is selected, and a loss-rate time series is plotted in the bottom tab.
+While the app is open, `TopicMonitorService` streams quality data over SSE every second. The live topics list updates per-topic, a details panel appears when a topic is selected, and a loss-rate time series is plotted in the bottom tab.
 
 > Post-recording quality reports are reviewed on the **Recordings list page (`/recordings`)** or the **MCAP detail page (`/recordings/:folder`)**.
 
@@ -107,7 +107,7 @@ A real-time graph of loss rate rendered with uPlot. The Y axis is inverted (0% a
 
 | Item | Details |
 |---|---|
-| Implementation | `TopicMonitor` (rclpy node) |
+| Implementation | `TopicMonitorService` in the backend, from the message arrivals the [recorder](recorder_api.md) reports |
 | Delivery | SSE `topic_stats` event (every 1s) |
 | Gap detection | Emits a log immediately on occurrence (bottom Log tab) |
 

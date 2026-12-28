@@ -10,12 +10,8 @@ import { ChevronDown, ChevronRight, Circle } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { TopicInfo } from "@/api/generated/schemas";
 import { useTopicMessage } from "@/hooks/use-api";
+import { getTopicCategory } from "@/lib/topic-sort";
 import { useLiveTopicsStore } from "../store";
-
-/** Whether the msg_type is an image topic. */
-function isImageTopic(msgType: string): boolean {
-  return msgType.includes("Image");
-}
 
 /** Quality line: rate + status + loss at a glance, shown above the preview. */
 function QualityLine({ topic }: { topic: TopicInfo }) {
@@ -64,8 +60,13 @@ function StatsDetail({ topic }: { topic: TopicInfo }) {
       <div className="font-mono text-muted-foreground truncate" title={topic.msg_type}>
         {topic.msg_type.split("/").pop()}
       </div>
-      <div className="text-muted-foreground">QoS</div>
-      <div className="font-mono text-muted-foreground">{topic.qos_reliability}</div>
+      {/* dora has no QoS */}
+      {topic.qos_reliability && (
+        <>
+          <div className="text-muted-foreground">QoS</div>
+          <div className="font-mono text-muted-foreground">{topic.qos_reliability}</div>
+        </>
+      )}
     </div>
   );
 }
@@ -122,7 +123,7 @@ function LatestMessage({ topicName }: { topicName: string }) {
 function LatestMessageBody({ topicName }: { topicName: string }) {
   const { data: message, isPending } = useTopicMessage(topicName);
   // isPending: before the HTTP request is issued / during the initial fetch
-  // message === null: backend reported "not yet received" (waiting for the next message)
+  // message === null: no message arrived in time
   if (isPending) return <p className="text-xs text-muted-foreground">Loading...</p>;
   if (message == null) return <p className="text-xs text-muted-foreground">Waiting for the next message...</p>;
   return (
@@ -155,7 +156,7 @@ export function TopicDetailsBody({ topic }: { topic: TopicInfo }) {
   return (
     <div className="space-y-3 p-3">
       <QualityLine topic={topic} />
-      {isImageTopic(topic.msg_type) && <ImagePreview topicName={topic.name} isLive={isLive} />}
+      {getTopicCategory(topic.msg_type) === "image" && <ImagePreview topicName={topic.name} isLive={isLive} />}
       <hr className="border-border" />
       <StatsDetail topic={topic} />
       {!isLive && <LatestMessage topicName={topic.name} />}

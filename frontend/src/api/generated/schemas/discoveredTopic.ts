@@ -7,7 +7,7 @@
  */
 
 /**
- * A topic discovered in the DDS domain that has not yet been subscribed.
+ * A topic of the robot that has not yet been subscribed.
  */
 export interface DiscoveredTopic {
   name: string;

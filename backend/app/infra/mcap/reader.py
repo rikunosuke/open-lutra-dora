@@ -13,13 +13,18 @@ Use as a context manager:
 
 from collections.abc import Iterator
 from dataclasses import dataclass
+from io import BytesIO
 from pathlib import Path
 from types import TracebackType
 from typing import IO, Any
 
+import pyarrow as pa
 from mcap.exceptions import McapError
 from mcap.reader import make_reader
 from mcap_ros2.decoder import DecoderFactory
+
+from app.infra.mcap import dora
+from app.settings import get_settings
 
 
 class CorruptedMCAPError(Exception):
@@ -54,10 +59,13 @@ class MCAPMessage:
 
     Attributes:
         topic: Topic name.
-        msg_type: ROS2 message type name (e.g., `sensor_msgs/msg/JointState`).
-        timestamp_ns: MCAP `log_time` in nanoseconds. To use `header.stamp`
-            instead, callers should call `resolve_timestamp_ns(decoded, timestamp_ns)`.
-        decoded: ROS2 message object (dynamic type, no rclpy dependency).
+        msg_type: ROS2 message type name (e.g., `sensor_msgs/msg/JointState`),
+            or `dora/image`, `dora/joint`, `dora/value` for dora recordings.
+        timestamp_ns: MCAP `log_time` in nanoseconds; the more accurate send
+            time for dora recordings. To use `header.stamp` instead, callers
+            should call `resolve_timestamp_ns(decoded, timestamp_ns)`.
+        decoded: ROS2 message object (dynamic type, no rclpy dependency), or
+            an object of the same shape for dora recordings.
         size_bytes: Binary size of the original message.
     """
 
@@ -75,13 +83,15 @@ class MCAPReader:
     so that features only need to worry about iterating MCAPMessage values.
     """
 
-    def __init__(self, path: Path) -> None:  # pragma: no cover - MCAP I/O boundary
+    def __init__(self, path: Path, data: bytes | None = None) -> None:  # pragma: no cover - MCAP I/O boundary
+        """Read the file `path`, or `data` with `path` only naming it in errors."""
         self._path = path
+        self._data = data
         self._file: IO[bytes] | None = None
         self._reader: Any = None  # mcap.reader.McapReader (typed as Any since it lives in the mcap library)
 
     def __enter__(self) -> "MCAPReader":  # pragma: no cover - MCAP I/O boundary
-        self._file = self._path.open("rb")
+        self._file = self._path.open("rb") if self._data is None else BytesIO(self._data)
         try:
             self._reader = make_reader(self._file, decoder_factories=[DecoderFactory()])
         except McapError as e:
@@ -151,6 +161,9 @@ class MCAPReader:
             end_time_ns: Inclusive upper bound on log_time.
         """
         assert self._reader is not None, "MCAPReader must be used as a context manager"
+        if self._reader.get_header().profile == dora.PROFILE:
+            yield from self._iter_dora_messages(topics, start_time_ns, end_time_ns)
+            return
         iterator = self._reader.iter_decoded_messages(
             topics=topics,
             start_time=start_time_ns,
@@ -168,12 +181,42 @@ class MCAPReader:
         except McapError as e:
             raise CorruptedMCAPError.from_cause(self._path, e) from e
 
+    def _iter_dora_messages(
+        self, topics: list[str] | None, start_time_ns: int | None, end_time_ns: int | None
+    ) -> Iterator[MCAPMessage]:
+        mappings = get_settings().recording.dora.topics
+        iterator = self._reader.iter_messages(
+            topics=None if topics is None else dora.with_metadata_topics(topics),
+            start_time=start_time_ns,
+            end_time=end_time_ns,
+        )
+        try:
+            for record in dora.read_records((channel.topic, message) for _, channel, message in iterator):
+                msg_type, decoded = dora.decode_record(record, mappings.get(record.topic))
+                yield MCAPMessage(
+                    topic=record.topic,
+                    msg_type=msg_type,
+                    timestamp_ns=record.publish_time_ns,
+                    decoded=decoded,
+                    size_bytes=len(record.data),
+                )
+        except (McapError, pa.ArrowInvalid) as e:
+            raise CorruptedMCAPError.from_cause(self._path, e) from e
+
     def _get_summary(self) -> Any:  # pragma: no cover - MCAP I/O boundary
         """Read the MCAP summary, translating parse errors of corrupt files."""
         try:
             return self._reader.get_summary()
         except McapError as e:
             raise CorruptedMCAPError.from_cause(self._path, e) from e
+
+
+def read_live_message(data: bytes) -> MCAPMessage:
+    """Decode the MCAP with a single message that the recorder hands out for display."""
+    with MCAPReader(Path("live message"), data) as reader:
+        for message in reader.iter_messages():
+            return message
+    raise CorruptedMCAPError("The recorder sent an MCAP without a message")
 
 
 def find_mcap_files(folder: Path) -> list[Path]:

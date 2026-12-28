@@ -37,7 +37,7 @@ class TopicInfo(BaseModel):
 
 
 class DiscoveredTopic(BaseModel):
-    """A topic discovered in the DDS domain that has not yet been subscribed."""
+    """A topic of the robot that has not yet been subscribed."""
 
     name: str
     msg_type: str
@@ -80,11 +80,9 @@ class LiveToggleResponse(BaseModel):
 class LatestMessageResponse(BaseModel):
     """Response for GET /api/topics/message.
 
-    Because capture is on-demand, `message` is null on the first request and
-    before any message has been received. Clients should treat null as
-    "waiting for the next message to arrive".
+    Clients should treat null as "waiting for the next message to arrive".
     """
 
     message: dict[str, Any] | None = Field(
-        ..., description="ROS-message-type-dependent dict; null when no message has been received yet"
+        ..., description="Message-type-dependent dict; null when no message has arrived"
     )

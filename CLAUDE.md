@@ -4,12 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-A ROS2-based robot data recording system. Records ROS2 topics from ROS2-compatible robots and outputs them in MCAP format. Targets robot teaching and teleoperation workflows.
+A robot data recording system for ROS2-compatible robots, with experimental support for dora. Records topics and outputs them in MCAP format. Targets robot teaching and teleoperation workflows.
 
 ## Development Commands
 
 ```bash
 make up        # Start the dev environment (with simulator; Frontend: :5173, Backend: :8000)
+make up-dora   # Same with a simulated dora robot instead of ROS 2
 make lint      # Lint (backend: ruff + mypy / frontend: tsc + biome)
 make test-cov  # Test + coverage (backend: pytest / frontend: vitest)
 make format    # Format (backend: ruff / frontend: biome)
@@ -20,15 +21,16 @@ Run `make help` for the full target list (per-side variants such as `lint-backen
 
 ## Architecture
 
-A **hybrid architecture** is used: recording via `subprocess` (`ros2 bag record`, memory-isolated), monitoring via a lightweight `rclpy` node (keeps only the latest message per topic), and quality analysis via the `mcap` Python library (accurate post-hoc metrics). → Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+The backend is independent of the robot's middleware: a separate **recorder service** (`ros2-recorder/` or `dora-recorder/`) records and observes topics, and the backend uses it over HTTP + SSE and a shared directory. The ROS 2 recorder is a **hybrid**: recording via `subprocess` (`ros2 bag record`, memory-isolated), observation via a lightweight `rclpy` node. Quality analysis uses the `mcap` Python library in the backend (accurate post-hoc metrics). → Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 ## Key Technical Decisions
 
-- **Recording runs via subprocess**: `ros2 bag record -s mcap` runs in a separate process. No buffering on the Python side (for memory safety).
+- **Recorders share one API**: Any change to it must be made in both recorders and in [docs/domain/recorder_api.md](docs/domain/recorder_api.md). Recorders only report observations; live quality is computed in the backend (`backend/app/features/topics/`). The recorder owns the recording state, so a recording continues while the backend restarts. No access control, so it must stay reachable by the backend only.
+- **Recording runs via subprocess (ROS 2)**: `ros2 bag record -s mcap` runs in a separate process. No buffering on the Python side (for memory safety).
 - **Output format is MCAP**: Explicitly specified via the `-s mcap` option (not the default sqlite3).
 - **Recording configuration is YAML**: Topics, expected Hz, ROS_DOMAIN_ID, validators, etc. are managed via YAML files in the `config/` directory. Switched via the `RECORDING_CONFIG` environment variable.
 - **Docker required**: Both development and production run via Docker Compose.
-- **Two ROS 2 distros from one codebase**: `TARGET_ROS_DISTRO` (passed to the `ROS_DISTRO` build arg) selects Humble (Python 3.10) or Jazzy (Python 3.12), so backend code must run on both Python versions (CI runs a matrix); distro differences in the `ros2` CLI live only in `RosDistro` (`backend/app/infra/ros2/distro.py`). See [docs/SETUP.md](docs/SETUP.md#ros-2-distro-humble--jazzy).
+- **Two ROS 2 distros from one codebase**: `TARGET_ROS_DISTRO` (passed to the `ROS_DISTRO` build arg) selects Humble (Python 3.10) or Jazzy (Python 3.12), so `ros2-recorder/` must run on both Python versions (CI runs a matrix), while the backend runs on Python 3.12 only; distro differences in the `ros2` CLI live only in `RosDistro` (`ros2-recorder/recorder/distro.py`). See [docs/SETUP.md](docs/SETUP.md#ros-2-distro-humble--jazzy).
 - **Timestamps prefer header.stamp**: MCAP quality analysis, MP4 generation, and live quality (when `stamp_quality: true`) prefer `header.stamp`. This eliminates DDS delivery jitter for accurate quality evaluation. For message types without `header`, falls back to `log_time` (`backend/app/shared/stamp.py`).
 - **Loss detection is IQR-based**: Instead of a fixed multiplier, uses a statistical threshold (`Q3 + 1.5×IQR`) to detect per-frame losses. Recorded as `LossEvent` (severity=minor/major) and used for per-topic status determination.
 - **Image/Joint detection is automatic**: Determined by message structure, not by hard-coded message type names, so vendor-specific or user-defined message types work. See [examples/custom_ros2_messages/](examples/custom_ros2_messages/) for the detection rules and how to plug in custom message packages.
@@ -40,6 +42,7 @@ A **hybrid architecture** is used: recording via `subprocess` (`ros2 bag record`
 - **Validation takes a ValidationContext as input**: After a recording stops, quality → validation runs automatically as a chain in JobQueue, and results are saved to `validation_result.json`. Builtins live in `backend/app/features/validation/builtins/`; user-defined validators go in `custom/` and are applied on restart. See [docs/domain/custom_validators.md](docs/domain/custom_validators.md).
 - **Upload destinations are pluggable behind a Protocol**: `UploadDestination` (`backend/app/features/upload/destinations/`) abstracts the storage backend; `UPLOAD_DESTINATION` selects the active one (S3-compatible / local filesystem today), and when unset the upload feature is disabled. See [docs/domain/upload.md](docs/domain/upload.md).
 - **Pre-registered recording metadata is master-defined**: Fields are declared in the active recording config's `metadata_fields:` section, filled by operators in the recording bar, and written into each recording's `recording_meta.json` under `metadata` — **always stored as strings**, validated only in the UI. See [docs/domain/metadata.md](docs/domain/metadata.md).
+- **dora dataflows are recorded by a Rust service (`dora-recorder/`)**: selected with `RECORDER=dora` in `.env` for the production targets and by `make up-dora` for development; it also works as a standalone CLI. It adds its own dynamic node to the running dataflow (or uses one declared in the robot's YAML under `dora run`), never edits or owns the robot's YAML, and redacts `env` values in the copy it stores. Data is stored as Arrow IPC and shaped like ROS 2 messages at read time (`backend/app/infra/mcap/dora.py`), using the recording config's `dora.topics`. See [dora-recorder/README.md](dora-recorder/README.md) and [docs/domain/dora.md](docs/domain/dora.md).
 - **Today's collection summary is opt-in per recording config**: shown only when `collection_stats.enabled` is `true` (default `false`). See [docs/domain/collection_stats.md](docs/domain/collection_stats.md).
 
 ## Frontend Architecture
@@ -58,7 +61,7 @@ Uses the **Bulletproof React** pattern. See [docs/ARCHITECTURE.md](docs/ARCHITEC
 
 → Details (test structure, `pragma: no cover` policy, environment constraints): the "Testing" section of [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#testing)
 
-- **Maintain 100% coverage** — verify with `make test-cov`. Tests run on the host (no Docker or rclpy needed). `examples/greengrass/` is outside this requirement (lint only).
+- **Maintain 100% coverage** — verify with `make test-cov`. Tests run on the host (no Docker or rclpy needed). `examples/greengrass/` (lint only) and `dora-recorder/` (`make test-dora-recorder`) are outside this requirement.
 
 ## Coding Style
 

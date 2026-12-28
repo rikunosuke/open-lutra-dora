@@ -10,11 +10,9 @@ import type { LatestMessageResponseMessage } from './latestMessageResponseMessag
 /**
  * Response for GET /api/topics/message.
  *
- * Because capture is on-demand, `message` is null on the first request and
- * before any message has been received. Clients should treat null as
- * "waiting for the next message to arrive".
+ * Clients should treat null as "waiting for the next message to arrive".
  */
 export interface LatestMessageResponse {
-  /** ROS-message-type-dependent dict; null when no message has been received yet */
+  /** Message-type-dependent dict; null when no message has arrived */
   message: LatestMessageResponseMessage;
 }
